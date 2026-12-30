@@ -15,7 +15,7 @@ The field of contact modeling is too broad for our introductory discussion on ro
 here we'll focus on the most foundational case, that of rigid-body mechanics governed by Coulomb friction.
 Understanding this class of contact models will give you the tools to understand and master more sophisticated models.
 In this chapter, we will cover the basic mechanics using three important manipulation problems as case studies:
-grasping, pushing, and bouncing. Before discussing these problems, we will first provide common definitions and develop
+[grasping](grasp-analysis.md), [pushing](pushing.md), and [bouncing](dynamic-interactions.md). Before discussing these problems, we will first provide common definitions and develop
 mathematical machinery useful for our discussions.
 
 # Assumptions and Preliminaries
@@ -49,7 +49,7 @@ objects (e.g., shells or sheets of paper with only two major length factors) wou
 For most of this chapter, we will assume that no two bodies intersect each other at any point in time -- a.k.a.
 non-penetration constraint. This assumption implies that the velocity of the contact points between two objects
 cannot point towards each other. We will make extensive use of this assumption in writing constraints for contact.
-We will define distance functions to precisely quantify this notion in the Grasp Analysis subsection. We will also
+We will define distance functions to precisely quantify this notion when we discuss contact force constraints later in this section. We will also
 discuss methods to relax the non-penetration constraint that allows smoothing of the contact interaction. Smooth
 contact models enable a number of features including passing gradients through the contact event, smooth dynamics
 that are easier and much faster to solve, and approximations to patch contacts. However, there are also a number
@@ -255,7 +255,15 @@ $$
 \begin{bmatrix}  n_y & n_x \\ -n_x & n_y \\ -r_x n_x - r_y n_y & r_x n_y - r_y n_x \end{bmatrix} \mathbf{f}_c = \mathrm{J}_c \mathbf{f}_c
 $$
 
-which you'll find is the same expression as we arrived at from approach 1.
+which you'll find is the same expression as we arrived at from approach 1. We can also read this result in the other direction:
+the transpose of the contact Jacobian maps the object twist to the velocity of the contact point expressed in the contact frame:
+
+$$
+\mathrm{J}_c^T \dot{\mathbf{q}} = \mathrm{R}^T \mathrm{J} \dot{\mathbf{q}} = \mathrm{R}^T \mathbf{v}_c
+$$
+
+where the first component is the velocity of the contact point along $\mathbf{t}$ and the second is along $\mathbf{n}$. We'll make
+use of this when we write down constraints on how contacts are allowed to move.
 
 To demonstrate the versatility of the second approach, consider the two-link manipulator shown in
 Fig. 5. Let's assume that an external force is applied at point $C$. Our goal is
@@ -343,7 +351,7 @@ which states that *either* the distance between the objects is greater than zero
 no normal force or that the distance is zero, resulting in a normal force greater than zero. These constraints
 are referred to as *unilateral* and the specific form presented here is called the Signorini condition
 for non-penetration. We will discuss in greater detail solutions for interactions that must obey these
-constraints later in this chapter. Next, we'll turn our attention to the tangential force imparted between the objects.
+constraints in [Dynamic Frictional Interactions](dynamic-interactions.md). Next, we'll turn our attention to the tangential force imparted between the objects.
 
 We assume that all frictional interactions are governed by Coulomb friction (a.k.a. dry friction). Coulomb
 friction is a model of the interaction force between two bodies in contact. In this model, the frictional
@@ -386,9 +394,9 @@ If we apply an external force that does not lie within the friction cone, then t
 partially resist it, and the remaining external force imparts an acceleration to the object. This implies that
 the object moves, either in sliding contact or separation. If the point mass has some initial velocity tangential
 to the surface, then the reaction force is always on the boundary of the cone and in the direction opposing the
-relative tangential velocity. This is due to the principle of maximal dissipation, a concept we'll cover later in
-the notes. Our introduction to the friction cone is for a point mass/point contact model. We will extend these
-ideas to patch contacts in subsequent sections of the notes.
+relative tangential velocity. This is due to the principle of maximal dissipation, a concept we'll cover in
+[Dynamic Frictional Interactions](dynamic-interactions.md). Our introduction to the friction cone is for a point mass/point contact model. We will extend these
+ideas to patch contacts in [Planar Pushing](pushing.md).
 
 Consider the extended body depicted in Fig. 8. The friction cone is depicted at the point
 of contact $C$. The friction cone is the set of all possible reaction forces that can be imparted to the object

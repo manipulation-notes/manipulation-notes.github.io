@@ -6,7 +6,7 @@ math: true
 
 # Planar Pushing
 
-In the Dynamic Frictional Interactions section (coming soon), we will cover a dynamics analysis of rigid-bodies undergoing
+In the [Dynamic Frictional Interactions](dynamic-interactions.md) section, we cover a dynamics analysis of rigid-bodies undergoing
 frictional interaction. In this section, we cover another important type of rigid
 body frictional interaction where acceleration does not play an important role -- the quasi-static
 regime. The intuition behind this regime is that motion is allowed but slowly enough such that
@@ -32,7 +32,7 @@ approximated by quasi-statics.
 
 The quasi-static assumption in planar pushing has a long and rich history and we point the
 interested reader to some of the seminal work
-by [Mason (1986)](../references.md#mason1986), [Goyal et al. (1991)](../references.md#goyal1991),
+by Mason ([1986a](../references.md#mason1986a), [1986b](../references.md#mason1986b)), [Goyal et al. (1991)](../references.md#goyal1991),
 [Lynch (1992)](../references.md#lynch1992mechanics), [Lynch and Mason (1996)](../references.md#lynch1996stable),
 [Lynch (1996)](../references.md#lynch1996thesis), and [Howe and Cutkosky (1996)](../references.md#howe1996),
 among many, for further details.
@@ -237,7 +237,7 @@ the value of $h$, the better the approximation.
 
 **Position-control:** The central challenge in predicting the motion of the
 object due to changes in position of the robot (rather than force applied by the robot)
-is to project the robot motion into the force domain. [Mason (1986)](../references.md#mason1986) developed
+is to project the robot motion into the force domain. [Mason (1986a)](../references.md#mason1986a) developed
 a principled approach for planar pushing using the notion of _motion cones_
 which [Lynch et al. (1992)](../references.md#lynch1992manipulation) applied to the ellipsoidal approximation of the LS.
 Here, we follow this approach:
@@ -252,7 +252,7 @@ and $$\hat{\mathbf{v}}_r= (v_{r,x},v_{r,y},\omega_r)$$ resulting from forces at 
   left and right extremes of the friction cone. The corresponding velocities at the contact point are
   $$\hat{\mathbf{v}}_{c,l} = (v_{l,x} - y_c \omega_l, v_{l,y} + x_c \omega_l)$$
   and $$\hat{\mathbf{v}}_{c,r} = (v_{r,x} - y_c \omega_r, v_{r,y} + x_c \omega_r)$$. These
-  two vectors define the _motion cone_ ([Mason, 1986](../references.md#mason1986)). Any force applied at the point
+  two vectors define the _motion cone_ ([Mason, 1986a](../references.md#mason1986a)). Any force applied at the point
   of contact within the friction cone results in a velocity that is within the motion cone, i.e. it
   can be written as the positive sum of $$\hat{\mathbf{v}}_{c,r}$$ and $$\hat{\mathbf{v}}_{c,l}$$.
 
@@ -385,7 +385,7 @@ inputs, we can only control two degrees of freedom at any given time. The object
 of freedom, so we would need to plan far into the future for a complex sequence of pushes that
 aim to control the linear and rotational degrees of freedom. An alternative strategy to single
 finger pushing is to use two points or a line contact. In this section, we follow the
-derivations of [Lynch and Mason (1996)](../references.md#lynch1996stable) and [Mason (1986)](../references.md#mason1986) and point the interested
+derivations of [Lynch and Mason (1996)](../references.md#lynch1996stable) and [Mason (1986b)](../references.md#mason1986b) and point the interested
 reader to these great texts for details.
 
 <figure>
@@ -421,7 +421,7 @@ contacts and the support frictional forces must be equal and opposite. To find t
 object motion due to the applied robot motion, we can compute the intersection between the
 composite friction wrench cone and the limit surface, as shown in the right panel of Fig. 6.
 
-The set of vectors orthogonal to the limit surface over the resulting intersection is referred to as the motion cone by [Mason (1986)](../references.md#mason1986).
+The set of vectors orthogonal to the limit surface over the resulting intersection is referred to as the motion cone by [Mason (1986b)](../references.md#mason1986b).
 The motion cone characterizes the set of all possible object motions that the robot can induce,
 given the current contact formation. An important implication is that the object can only
 move along this set of instantaneous velocities -- these are the only possible motions.
