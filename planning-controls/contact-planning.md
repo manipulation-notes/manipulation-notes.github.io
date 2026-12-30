@@ -286,8 +286,13 @@ be surprising. In theory, we could simply apply sufficient wrench to almost lift
 the object off the contact, negating entirely the frictional force but maintaining "balancing".
 This trivial solution is evidence enough that at least the problem is feasible. However, it
 turns out that this is not the smallest wrench solution, as demonstrated by the example we solved.
-Simply put, it is inefficient to cancel both gravity and friction. Rather, choosing a
-wrench that exploits both to balance will lead to lower effort.
+Simply put, it is inefficient to cancel both gravity and friction. Rather, choosing a wrench that exploits both to balance will lead to lower effort.
+
+Finally, what if the wrench is supplied by a finger that makes contact with the object? In this case, we replace $\mathbf{w}$ with
+$$\mathrm{J}_{c,f} \mathbf{f}_{c,f}$$, where $$\mathrm{J}_{c,f}$$ and $$\mathbf{f}_{c,f}$$ are the contact Jacobian and the contact force of the finger, and we
+add the friction cone constraints of the finger to the program. This changes our conclusion: the finger can only apply wrenches that
+are inside of its own wrench cone, so the problem is no longer always feasible. Whether we can balance the object now depends on where
+we place the finger and how much friction it has.
 
 ## Pivoting
 
@@ -383,3 +388,5 @@ contact point.
 For the remainder of these notes, we will not continue to discuss pivoting since
 the procedure to go from balancing to pivoting is the addition of a term in the cost
 function, changing the static equilibrium constraint to quasi-dynamic motion, and adding the sticking constraint.
+
+To execute these plans, the robot needs to regulate both its motion and the forces it applies through contact. We discuss how to do this in [Impedance Control](impedance.md).

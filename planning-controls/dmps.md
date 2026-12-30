@@ -267,7 +267,8 @@ $$
 $$
 
 where $\boldsymbol{\tau}$ (in bold) denotes the joint torques rather than the time-scaling constant, and $\mathrm{K}_p$ and $\mathrm{K}_d$ are positive definite gain
-matrices that correct for tracking errors. This is commonly referred to as computed torque control.
+matrices that correct for tracking errors. This is commonly referred to as computed torque control. If the
+robot makes contact with its environment along the way, then we need to be more careful -- see [Impedance Control](impedance.md).
 
 **Task space:** The second approach is to keep $\mathbf{x}$ as the position of the end-effector and to run the DMP exactly as we did for the point robot. To move the arm, we
 need to map the end-effector motion to the joints. Recall from [Preliminaries](../mechanics/preliminaries.md) that the Jacobian relates the two velocities,

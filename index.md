@@ -33,11 +33,17 @@ math: true
         - Ellipsoidal Limit Surfaces
         - Single Finger Planar Pushing
         - Stable Planar Pushing
-    4. Dynamic Frictional Interactions
+    4. [Dynamic Frictional Interactions](mechanics/dynamic-interactions.md)
+        - Point Mass Contact Mechanics
+        - Contact Modes
+        - Extended-Body Contact Mechanics
+        - Linear Complementarity Formulation
+        - Time-stepping Simulation
 2. Planning and Controls for Rigid-Body Interaction
     1. Introduction
     2. [Dynamical Movement Primitives](planning-controls/dmps.md)
     3. [Planning Through Rigid-Body Contact](planning-controls/contact-planning.md)
+    4. [Impedance Control](planning-controls/impedance.md)
 3. Perception for Rigid-Body Frictional Interactions
 4. [References](references.md)
 
