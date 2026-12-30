@@ -50,7 +50,7 @@ For most of this chapter, we will assume that no two bodies intersect each other
 non-penetration constraint. This assumption implies that the velocity of the contact points between two objects
 cannot point towards each other. We will make extensive use of this assumption in writing constraints for contact.
 We will define distance functions to precisely quantify this notion when we discuss contact force constraints later in this section. We will also
-discuss methods to relax the non-penetration constraint that allows smoothing of the contact interaction. Smooth
+discuss [methods to relax the non-penetration constraint](smooth-contact.md) that allows smoothing of the contact interaction. Smooth
 contact models enable a number of features including passing gradients through the contact event, smooth dynamics
 that are easier and much faster to solve, and approximations to patch contacts. However, there are also a number
 of shortcomings that we'll also discuss.

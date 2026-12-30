@@ -426,6 +426,7 @@ $$
 where the equations of motion and contact constraints are written in the **canonical LCP** form we outlined at the
 beginning of this subsection. This LCP can be solved with a pivoting method called Lemke's algorithm. We note that the
 solution is not always unique, i.e. there can be more than one motion that is consistent with rigid-body contact and Coulomb friction.
+In [Smooth Contact Models](smooth-contact.md), we will discuss how many simulators relax this formulation to get around this.
 
 You may be wondering what happens during an impact, where the velocity changes instantaneously. In this case, the smaller
 we make $\Delta t$, the larger the force $f_n$ becomes. However, the product $\Delta t f_n$ (a.k.a. the impulse) stays
