@@ -17,5 +17,5 @@ relative_links:
   collections: true
 markdown: kramdown
 kramdown:
-  math-engine: mathjax
+  math_engine: mathjax
   syntax_highlighter: rouge
