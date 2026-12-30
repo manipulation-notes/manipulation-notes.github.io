@@ -1,12 +1,17 @@
 ---
 layout: default
+title: Introduction to Robotic Manipulation
 math: true
 ---
+# Introduction to Robotic Manipulation
+
+### Mechanics, Planning, Perception, and Learning
+
 #### [Nima Fazeli](https://www.mmintlab.com/people/nima-fazeli/)
 
 <div style="text-align: right"> &copy; Nima Fazeli, 2024-2026 </div>
 <div style="text-align: right"> Last updated: 30-12-2026 </div>
-<div style="text-align: right"> <a href="cite.html">How to cite</a>, How to give feedback </div>
+<div style="text-align: right"> <a href="manipulation-notes.pdf">Download as a PDF</a>, <a href="cite.html">How to cite</a>, How to give feedback </div>
 
 <br/><br/>
 

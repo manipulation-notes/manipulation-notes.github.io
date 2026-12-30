@@ -7,8 +7,16 @@ sass:
 
 theme: jekyll-theme-primer
 
-title: Introduction to Manipulation Notes
-description: Bookmark this to keep an eye on updates!
+title: Introduction to Robotic Manipulation
+description: "Course notes on robotic manipulation: mechanics, planning, perception, and learning. University of Michigan."
+
+# How the notes are cited. Used by the "How to cite" page, Google Scholar, and the PDF (see script/make-pdf.py)
+citation:
+  title: "Introduction to Robotic Manipulation: Mechanics, Planning, Perception, and Learning"
+  author: "Fazeli, Nima"
+  year: 2026
+  url: https://manipulation-notes.github.io
+  pdf: manipulation-notes.pdf
 
 plugins:
   - jekyll-relative-links
