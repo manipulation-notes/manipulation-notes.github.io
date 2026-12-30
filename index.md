@@ -4,13 +4,13 @@ math: true
 ---
 #### [Nima Fazeli](https://www.mmintlab.com/people/nima-fazeli/)
 
-<div style="text-align: right"> &copy; Nima Fazeli, 2024 </div>
+<div style="text-align: right"> &copy; Nima Fazeli, 2024-2026 </div>
 <div style="text-align: right"> Last updated: 30-12-2026 </div>
 <div style="text-align: right"> <a href="cite.html">How to cite</a>, How to give feedback </div>
 
 <br/><br/>
 
-**Note**: These are working notes used for [a course being taught at the University of Michigan](https://intro2manipulation.robotics.umich.edu/). They will be updated throughout the Fall 2024 semester.
+**Note**: These are working notes used for [a course being taught at the University of Michigan](https://intro2manipulation.robotics.umich.edu/). They are a work in progress and will continue to be updated.
 
 ### Table of Contents
 
@@ -39,13 +39,36 @@ math: true
         - Extended-Body Contact Mechanics
         - Linear Complementarity Formulation
         - Time-stepping Simulation
+    5. [Smooth Contact Models](mechanics/smooth-contact.md)
+        - Compliant Contact
+        - Friction as a Convex Problem
+        - Contact in MuJoCo and Isaac
+        - Gradients Through Contact
 2. Planning and Controls for Rigid-Body Interaction
     1. Introduction
     2. [Dynamical Movement Primitives](planning-controls/dmps.md)
     3. [Planning Through Rigid-Body Contact](planning-controls/contact-planning.md)
     4. [Impedance Control](planning-controls/impedance.md)
-3. Perception for Rigid-Body Frictional Interactions
-4. [References](references.md)
+3. Perception for Manipulation
+    1. [Pose Estimation](perception/pose-estimation.md)
+        - Point Clouds
+        - Iterative Closest Point
+        - Learned Pose Estimation
+    2. [State Estimation Through Contact](perception/state-estimation.md)
+        - Bayes, Kalman, and Particle Filters
+        - Contact as a Measurement
+        - Smoothing
+        - System Identification
+4. Learning for Manipulation
+    1. [Imitation Learning](learning/imitation-learning.md)
+        - Behavior Cloning and DAgger
+        - Affordances, Action Chunks, and Generative Policies
+        - Vision-Language-Action Models
+    2. [Reinforcement Learning](learning/reinforcement-learning.md)
+        - Sim-to-Real and Domain Randomization
+        - Privileged Teachers and Distillation
+        - Dexterous Manipulation
+5. [References](references.md)
 
 ### Preface
 
