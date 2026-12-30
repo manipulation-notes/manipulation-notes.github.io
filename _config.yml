@@ -1,6 +1,7 @@
 exclude:
   - node_modules
   - script
+  - CLAUDE.md
 
 sass:
   style: :compressed
