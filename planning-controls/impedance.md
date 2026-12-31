@@ -106,6 +106,27 @@ $\lvert f_e \rvert \approx k_s d$. There are two important implications here:
 
 You'll also notice that position control is what we get as we make $k_s$ very large.
 
+### What if We Can Measure the Force?
+
+Let's go back to a robot that is not next to a wall but is being disturbed by something, for example a tool that is heavier than we thought or a person leaning on it. Suppose that $$\dot{\mathbf{x}}_{des} = 0$$ and that $$\mathbf{f}_e$$ is constant. Once the robot comes to a rest the damper is inactive, the spring is the only thing left to push back, and we are left with an error of:
+
+$$
+\mathbf{x} - \mathbf{x}_{des} = \frac{\mathbf{f}_e}{k_s}
+$$
+
+A soft robot sags. If we have a force sensor that gives us a measurement $$\hat{\mathbf{f}}_e$$, then we can subtract it from our control law:
+
+$$
+\mathbf{f} = k_s(\mathbf{x}_{des} - \mathbf{x}) + k_d(\dot{\mathbf{x}}_{des} - \dot{\mathbf{x}}) - \hat{\mathbf{f}}_e
+\quad \quad \rightarrow \quad \quad
+\mathbf{x} - \mathbf{x}_{des} = \frac{\mathbf{f}_e - \hat{\mathbf{f}}_e}{k_s}
+$$
+
+The error now depends on how well we measure the force rather than on the force itself, and it can be very small even with a soft spring. Be careful with this though! By canceling the external force we've removed the very thing that made the robot compliant. If the robot is pressed against a rigid wall, then it feels the wall push back, cancels this force by pushing harder, feels the wall push back even more, and so on. This is
+a good idea when we'd like to reject a disturbance, and a bad idea when we'd like to be gentle.
+
+If force sensors are so useful, then why don't we always use one? There are three reasons: they are expensive (a good 6-axis sensor can cost thousands of dollars), they can be fragile, and they need to be integrated into the robot, its wiring, and its software. It is remarkable that impedance control lets us be careful with forces without ever measuring them.
+
 ## Impedance Control for Articulated Serial-Link Robots
 
 Next, let's generalize to an articulated serial-link robot. Let $\mathbf{x}$ denote the position of the end-effector. We'd like the
@@ -116,7 +137,8 @@ $$
 $$
 
 where $$\mathrm{M}_{des}$$, $\mathrm{K}_d$, and $\mathrm{K}_p$ are the inertia, damping, and stiffness matrices that we choose. All
-three are symmetric and positive definite. This expression is called the target impedance. The equations of motion of the robot are:
+three are symmetric and positive definite. This expression is called the target impedance. If we choose diagonal matrices, then we have one independent mass-spring-damper for each axis, and we can treat every axis separately. With
+$$\mathrm{K}_p = \text{diag}(k_x, k_y, k_z)$$, the robot can be stiff along $x$ and soft along $z$ at the same time. The equations of motion of the robot are:
 
 $$
 \mathrm{M}(\mathbf{q})\ddot{\mathbf{q}} + \mathrm{C}(\mathbf{q}, \dot{\mathbf{q}})\dot{\mathbf{q}} + \mathbf{g}(\mathbf{q}) = \boldsymbol{\tau} + \mathrm{J}^T(\mathbf{q}) \mathbf{f}_e
@@ -224,6 +246,7 @@ How should we choose the impedance? This depends on the task, but there are a fe
 - **Stiff where we need accuracy, soft where we expect contact.** The stiffness does not need to be the same along every direction. To wipe a
   table, we choose a low stiffness along the normal of the table and a high stiffness along its surface. To insert a peg into a hole, we choose
   a high stiffness along the hole and a low stiffness in the lateral directions so that the hole can guide the peg.
+- **Slow and soft where contact is likely, fast and stiff where it isn't.** We often know the axis along which we expect contact but not exactly where or when it will happen. Along this axis, we choose a low stiffness and move slowly. Along the others, there is nothing to run into and we can go for speed and accuracy.
 - **Soft against stiff environments, stiff against soft environments.** [Hogan (1985c)](../references.md#hogan1985c) shows that if we'd like to
   trade off between contact forces and motion errors, then the impedance of the robot should be proportional to the admittance of the environment.
 - **Enough damping.** For the point robot, $k_d = 2\sqrt{m k_s}$ results in a critically damped system that does not overshoot in free space. For
@@ -247,3 +270,5 @@ This is called admittance control, since the robot now takes in force and return
 ([Ott et al., 2010](../references.md#ott2010)). Impedance control works well in contact with stiff environments but is less accurate in free space, where friction
 in the joints goes uncorrected. Admittance control is accurate in free space and works well with soft environments but can become unstable in
 contact with stiff ones. You'll recognize this from our earlier discussion: a rigid table is an admittance, and it does not pair well with another admittance.
+
+Impedance control is what we reach for when we expect contact but don't know much about it. If we know which directions are in contact and which ones are free, then we can do better by controlling position along some of them and force along the others. This is the topic of [Force Control and Manipulation Sequences](force-control.md).

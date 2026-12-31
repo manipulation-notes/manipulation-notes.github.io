@@ -15,6 +15,15 @@ has successfully grasped the object. The goal of this section is to study the co
 grasp is stable. This is referred to as **Grasp Analysis**. In later chapters, we will dedicate time to
 **Grasp Synthesis**, where the goal is to compute a grasp rather than assume that one is given.
 
+What makes a grasp a good one? There are many answers, and which one matters depends on what we'd like to do next:
+
+- **Stability:** the grasp should resist external efforts to move the object out of the hand.
+- **Efficiency:** it should do so without squeezing harder than it needs to. This is good for the motors, and even better for a ripe tomato.
+- **The next task:** if we'd like to pour from a mug, then grasping it by the rim is stable but not very useful.
+- **Observability:** the hand should not hide what we need to see or feel.
+
+In this section, we'll focus on stability since without it the others don't matter. We will study two ways of restraining an object. _Form closure_ locks the object in place geometrically and does not need friction. _Force closure_ makes use of friction and needs fewer contacts.
+
 The robot can pick and place grasped objects and/or use them as tools to interact with its environment.
 A real-world example of a robotic system grasping objects autonomously is shown in Fig. 1.
 
@@ -112,8 +121,12 @@ friction at the points of contact.
 One intuitive interpretation of the grasp matrix is that given a set of contact points and coefficients
 of friction, we can compute all the external wrenches we can apply to the object that can be resisted by
 the fingers. Another intuitive interpretation is that the grasp matrix qualifies the set of motions the
-object is not able to make given a grasp. In the following sections, we formalize these notions into a
+object is not able to make given a grasp. You can think of $\mathrm{G}$ as _object-centric_, it tells us
+which forces we can resist, and of $$\mathrm{J}_f$$ as _finger-centric_, it tells us which forces we can produce. We need both. In the following sections, we formalize these notions into a
 rigorous mathematical framework for grasp analysis.
+
+What does stable mean here? Suppose that something applies an external wrench $$\mathbf{w}_{ext}$$ to the object, for example gravity or a bump against the table. The object stays put if the fingers can produce a wrench that cancels it, $$\mathbf{w} + \mathbf{w}_{ext} = \mathbf{0}$$. **If we can find such a set of contact forces for any choice of $$\mathbf{w}_{ext}$$, then the
+grasp is stable.**
 
 ## Grasp Analysis - Form Closure
 
@@ -141,13 +154,25 @@ such a change?
 </figcaption>
 </figure>
 
+Here is what is happening. To first order, a finger only sees the plane tangent to the object at the contact, as if the object had a flat side there. Sliding along this plane neither separates nor penetrates, so to first order the object is free to move. The second order looks at how the surface curves away from this plane (Fig. 4). For the second grasp, the
+surface curves _towards_ the finger, so any actual motion runs into it and is blocked. For the third grasp, it curves _away_ from the finger and the object can slide out.
+
+<figure>
+<p align="center">
+  <img src="figures/grasp-second-order.png" style="width: 55vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 4:</b> The object tries to slide along the tangent plane (dashed). To first order, both cases look the same. The curvature of the surface decides whether the motion is blocked.
+</figcaption>
+</figure>
+
 Now for the derivation: As in the previous subsection, let's assume that there are a total of $N$ frictional contacts, each
 applying a force $$\mathbf{f}_{c,i}$$ at contact points $i=1, \ldots, N$. For each contact point, we define a
 distance function $\psi_i(\mathbf{q}, \mathbf{q}_c)$ for $i=1, \ldots, N$, where $\mathbf{q}$ denotes
 the object configuration and $\mathbf{q}_c$ denotes the configuration of the fingers. Together, these
 configurations specify the distance to contact for each contact point $i$. $\psi_i > 0$ implies separation,
 $\psi_i < 0$ implies penetration, and $\psi_i = 0$ implies contact. Let's assume all $N$ contacts are
-active; i.e. that $\psi_i=0$ for all $i$. Fig. 4 illustrates the distance functions
+active; i.e. that $\psi_i=0$ for all $i$. Fig. 5 illustrates the distance functions
 for the grasp depicted in Fig. 2.
 
 <figure>
@@ -155,7 +180,7 @@ for the grasp depicted in Fig. 2.
   <img src="figures/chapter-1-gap.png" style="width: 25vw; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 4:</b> Distance functions for the grasp depicted in Fig. 2.
+  <b>Fig. 5:</b> Distance functions for the grasp depicted in Fig. 2.
 </figcaption>
 </figure>
 
@@ -178,7 +203,7 @@ You may be tempted to discretize and check at the discretization points, hoping 
 points, then it should hold for points in between. This check not only has that big assumption we'd be
 worried about making, it would also be very expensive due to both the number of times we'd have to
 perform it (once per discretization point which is high-dimensional) and that it involves a collision
-check that can itself be very expensive (more on collision checking later in the notes).
+check that can itself be very expensive (more on this in [Collision Detection](collision-detection.md)).
 
 An alternative approach is to think about the local change in contact point positions for an infinitesimal
 change in the object configuration. More specifically, we can look at the gradient of the distance functions
@@ -253,19 +278,23 @@ linear equality constraint, and the second is a linear strict inequality constra
 easy to do with linear programs as we'll see in the next subsection.
 
 In general, for the above conditions to hold, Somov 1897 proved that at least 7 contacts are necessary for a 6 degree of
-freedom object and 4 are required for the planar case. Fig. 5 shows some example form closures in the plane (with 4 points of contact).
+freedom object and 4 are required for the planar case. Fig. 6 shows some example form closures in the plane (with 4 points of contact).
 
 <figure>
 <p align="center">
   <img src="figures/chapter-1-form-closure-examples.png" />
 </p>
 <figcaption>
-  <b>Fig. 5:</b> 2 examples of form closures in the plane with 4 points of contact. This image is from <a href="../references.html#prattichizzo2016">Prattichizzo and Trinkle (2016)</a>.
+  <b>Fig. 6:</b> 2 examples of form closures in the plane with 4 points of contact. This image is from <a href="../references.html#prattichizzo2016">Prattichizzo and Trinkle (2016)</a>.
 </figcaption>
 </figure>
 
+Look carefully at the grasp on the right of Fig. 6. There are only 2 fingers, but each one sits in a corner and touches two walls, so we have 4 contacts. It is the number of _contacts_ that matters, not the number of fingers. Also note that no two of the contact normals lie on the same line. This is not a coincidence. If two fingers push
+directly against each other, then their wrenches are $\mathbf{w}$ and $-\mathbf{w}$. We've spent two of our contacts on one direction, and the other two cannot take care of the rest. In the same way, no three of the normals can pass through a single point, since then none of these three can produce a torque about it. With more than 4 contacts we
+don't have to be this careful.
+
 Geometrically, we can describe form closure using the composite friction cones we discussed in the
-previous sections. This idea is illustrated in Fig. 6. The top left panel shows the effect of having a frictional
+previous sections. This idea is illustrated in Fig. 7. The top left panel shows the effect of having a frictional
 contact with a single finger. Notice the cone of forces the finger can apply. The bottom left panel is the same finger
 in the same location but with no friction. Notice that the set of forces it can apply is now just along a line and
 much more limited. Top right shows how the introduction of another finger (even though it is frictionless) significantly
@@ -280,7 +309,7 @@ negative contact forces which implies the contact pulls, which we are not allowi
   <img src="figures/chapter-1-form-closure-gm.png" />
 </p>
 <figcaption>
-  <b>Fig. 6:</b> Geometric interpretation of the form closure. Each finger is permitted to only
+  <b>Fig. 7:</b> Geometric interpretation of the form closure. Each finger is permitted to only
   apply a force along the normal. Consequently, wrench cones can be produced by having multiple
   contacts with non-co-linear normals. If the resulting cone spans the entire wrench space, then form closure is possible.
 </figcaption>
@@ -311,8 +340,9 @@ $$
 \end{aligned}
 $$
 
-where $\mathrm{I}$ is the identity matrix and $\mathbf{1}$ is a vector with all components equal to 1.
-If this LP is infeasible or the optimal value $d^*$ is zero, then the grasp is not in form closure.
+where $\mathrm{I}$ is the identity matrix and $\mathbf{1}$ is a vector with all components equal to 1. If you haven't seen a linear program before, take a look at our [Primer on Optimization](optimization.md). The last constraint may look like it came out of nowhere. If $$\mathbf{f}_n$$ satisfies $$\mathrm{G}_n \mathbf{f}_n = 0$$ then so does $$2\mathbf{f}_n$$, and $$100 \mathbf{f}_n$$,
+and so on. Without a limit on the total force, the solver would keep on squeezing and $d$ would grow forever. The value of the limit is not important, it scales $$d^*$$ but doesn't change its sign.
+If this LP is infeasible or the optimal value $$d^*$$ is zero, then the grasp is not in form closure.
 We can formalize this procedure as follows:
 
 **Form Closure Test:**
@@ -322,7 +352,7 @@ We can formalize this procedure as follows:
   - Else, the rank is adequate, proceed.
 - Solve LP1:
   - if $d^* = 0$ then form closure does not exist;
-  - if $d^* > 0$ then form closure exists and $d^*$ is a crude measure of how far the grasp is from losing form closure
+  - if $d^* > 0$ then form closure exists and $$d^*$$ is a crude measure of how far the grasp is from losing form closure
 
 Intuitively, if the smallest term in $$\mathbf{f}_n$$ is close to zero, then one of the contacts is barely contributing
 to the squeeze, which means that the contact normals are close to no longer positively spanning the wrench space. This means
@@ -349,16 +379,18 @@ needed in form closure.
 
 A fundamental requirement for force closure is that the hand/fingers must be able to squeeze arbitrarily
 tightly to account for any external wrench (no matter how large) applied to the object. For example,
-consider the object depicted in Fig. 7. The frictional force is able to resist any push
+consider the object depicted in Fig. 8. The frictional force is able to resist any push
 we apply to the object along its $y$ axis with a line of action passing through the center of
 mass -- as long as there is enough normal force to produce sufficient frictional tangent force.
+The two fingers push against each other so their normal forces cancel, and each finger can hold up to $\mu f_n$ along the tangent. Altogether, the grasp can resist $\lvert f_y \rvert \leq 2 \mu f_n$. At exactly $2 \mu f_n$ both contacts are on the boundary of their friction cones, about to slide. Along $x$ this grasp
+doesn't need friction at all, it is held geometrically. Along $y$ it is held by friction alone.
 
 <figure>
 <p align="center">
   <img src="figures/chapter-1-fc-1.png" />
 </p>
 <figcaption>
-  <b>Fig. 7:</b> Example of a force closure induced by a "pinch grasp". The tighter the
+  <b>Fig. 8:</b> Example of a force closure induced by a "pinch grasp". The tighter the
   fingers pinch the object (yes that is actually a technical term), the more $y$ force
   can be resisted by the frictional force at the fingers.
 </figcaption>
@@ -406,6 +438,8 @@ length of the object to ensure consistency of units between the force and torque
 In each of these models, the components that are always zero do not carry any information, so when building the grasp matrix we only
 keep the components that the contact can transmit (and the corresponding columns of $$\mathrm{J}_{c,i}$$); e.g.,
 $$\mathbf{f}_{c,i} = (f_{t,1}, f_{t,2}, f_n)$$ for the hard finger and $$\mathbf{f}_{c,i} = (f_{t,1}, f_{t,2}, f_n, \tau_p)$$ for the soft finger.
+
+**Try it yourself:** Go back to the pinch grasp in Fig. 8. For each of the three types of fingers, can this grasp resist a force along $y$? How about in 3D, if we try to spin the object about the line that connects the two fingers?
 
 We note that while these are 3 simple models, they do an excellent job of describing a large set of fingers
 that we may encounter. An important aspect of each of these definitions is that the contact reaction
@@ -457,6 +491,18 @@ The key differences between the two definitions (form and force closure) are:
 - we use the full grasp matrix (since we have tangential forces as well as normal forces),
 - we use the full contact wrench (rather than just the normal force applied by the contact force),
 - the contact wrench must belong to the friction cone.
+
+Here is a side-by-side comparison:
+
+| | Form closure | Force closure |
+|---|---|---|
+| Idea | Geometric immobilization | Friction resists the external wrench |
+| Friction | Not needed | Needed, and we have to know $\mu$ |
+| Contacts in the plane | At least 4 | At least 2 |
+| Contacts in 3D | At least 7 | At least 2 soft or 3 hard fingers |
+| Test | Rank test and 1 linear program | Rank test and 2 linear programs |
+
+**Is every form closure also a force closure?** Yes, as long as there is some friction. A squeeze that uses only the normal forces is at the center of the friction cones, and this is as far inside as it gets. The converse is not true. The pinch grasp in Fig. 8 is a counterexample: it has 2 contacts, and we know that form closure needs at least 4.
 
 Due to [Murray et al. (1994)](../references.md#murray1994), a grasp is said to have **frictional force closure** iff
 the following two conditions hold:
@@ -523,9 +569,12 @@ these two spaces share elements, then it means that there exists a set of contac
 the grasp can inherently resist but that the fingers are incapable of producing. This implies
 the fingers are incapable of securely maintaining the grasp.
 
+For example, picture the pinch grasp with both of the fingers fully stretched out along the line between the two contacts, like two people pushing against a box with locked elbows. The squeeze is directed along the fingers and passes right through their joints, so it is in the null space of $$\mathrm{J}_f^T$$. It is also in the null space of $\mathrm{G}$. No matter what
+torques we apply, we cannot squeeze any harder. If at least one of the fingers is bent, then this finger can control the squeeze and the other one holds against it.
+
 An important challenge in testing for force closure of a grasp is the quadratic/conic constraints
 imposed by the friction cones at the contacts. One approach to simplifying the test for force
-closure is to approximate the friction cone with a polyhedral cone. Fig. 8
+closure is to approximate the friction cone with a polyhedral cone. Fig. 9
 shows an example of a linearized friction cone.
 
 <figure>
@@ -533,8 +582,21 @@ shows an example of a linearized friction cone.
   <img src="figures/chapter-1-lin-cone.png" />
 </p>
 <figcaption>
-  <b>Fig. 8:</b> An example of the linearized friction cone for the hard finger model. The tangential axes $f_{it}$
+  <b>Fig. 9:</b> An example of the linearized friction cone for the hard finger model. The tangential axes $f_{it}$
   and $f_{io}$ in the figure are $f_{t,1}$ and $f_{t,2}$ in our notation.
+</figcaption>
+</figure>
+
+Constraints of the form $$\sqrt{f_{t,1}^2 + f_{t,2}^2} \leq \mu f_n$$ are called [second-order cones](optimization.md#is-every-problem-this-nice). They are still convex, but we need a specialized solver. The polyhedral cone replaces this one constraint with several linear ones. This is the intersection of a few half spaces, and any LP solver can handle it. Fig. 10 shows what this looks like
+from above. We have two options. The polygon can be drawn _inside_ of the circle (inner approximation) or _around_ the circle (outer approximation). We choose the inner one because it is safe: every force that it allows is also allowed by Coulomb friction. If we find a force closure then it is real, but we may miss a few. With the outer one, we could end up trusting a grasp that relies on friction that isn't there.
+More sides give a better approximation and more constraints. It is common to use 8 or 16.
+
+<figure>
+<p align="center">
+  <img src="figures/friction-cone-top.png" style="width: 25vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 10:</b> The friction cone seen from above (black), its inner approximation with $n_g = 8$ generators (orange), and an outer approximation (dashed).
 </figcaption>
 </figure>
 
@@ -640,7 +702,7 @@ $$
 \end{aligned}
 $$
 
-where the optimal value $d^*$ is a measure of the distance between the contact
+where the optimal value $$d^*$$ is a measure of the distance between the contact
 force and the boundary of the friction cone. The larger this value, the more stable
 the grasp.
 
@@ -682,11 +744,59 @@ If $d^*=0$ then force closure exists. Strictly speaking, LP3 only looks for shar
 normal force. The exact check is to stack $\mathrm{G}$ and $\mathrm{J}_f^T$ on top of each other: the two null spaces only share the zero
 vector iff the rank of the stacked matrix is equal to its number of columns.
 
-The polyhedral approximation to the friction cone is exact for the planar case and we can write:
+The polyhedral approximation to the friction cone is exact for the planar case, since a cone in the plane only has two edges. In the coordinates $(f_t, f_n)$, unit vectors along the two edges are:
 
 $$
-\mathrm{F}_i = \frac{1}{\sqrt{1+\mu^2_i}} \begin{bmatrix} 1 & \mu_i \\ -1 & \mu_i \end{bmatrix}
+\mathbf{s}_{i,1} = \frac{1}{\sqrt{1+\mu_i^2}} \begin{bmatrix} \mu_i \\ 1 \end{bmatrix}, \quad \quad \mathbf{s}_{i,2} = \frac{1}{\sqrt{1+\mu_i^2}} \begin{bmatrix} -\mu_i \\ 1 \end{bmatrix}
 $$
+
+To get the normals, we rotate the first one counterclockwise by $90^\circ$ and the second one clockwise by $90^\circ$ so that both of them point into the cone. These are the rows of $$\mathrm{F}_i$$:
+
+$$
+\mathrm{F}_i = \frac{1}{\sqrt{1+\mu^2_i}} \begin{bmatrix} -1 & \mu_i \\ 1 & \mu_i \end{bmatrix}
+$$
+
+You can check that $$\mathrm{F}_i \mathbf{f}_{c,i} \geq 0$$ is the same as $$\lvert f_t \rvert \leq \mu_i f_n$$, as it should be. Note that $$\mu_i$$ has an index since every contact can have its own coefficient of friction.
+
+### Worked Example: The Pinch Grasp
+
+Let's put everything together for the pinch grasp in Fig. 11. The object has a width of $2w$ and both fingers make contact at a height $h$ above the COM.
+
+<figure>
+<p align="center">
+  <img src="figures/grasp-example.png" style="width: 35vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 11:</b> A planar pinch grasp with the contact frames and lever arms.
+</figcaption>
+</figure>
+
+_Step 1: The grasp matrix._ In the object frame, the contact frames and lever arms are:
+
+$$
+\mathbf{n}_1 = \begin{bmatrix} 1 \\ 0 \end{bmatrix}, \quad \mathbf{t}_1 = \begin{bmatrix} 0 \\ -1 \end{bmatrix}, \quad \mathbf{r}_1 = \begin{bmatrix} -w \\ h \end{bmatrix},
+\quad \quad
+\mathbf{n}_2 = \begin{bmatrix} -1 \\ 0 \end{bmatrix}, \quad \mathbf{t}_2 = \begin{bmatrix} 0 \\ 1 \end{bmatrix}, \quad \mathbf{r}_2 = \begin{bmatrix} w \\ h \end{bmatrix}
+$$
+
+The contact Jacobian of each finger has $\mathbf{t}$ and $\mathbf{n}$ as its columns, and the torques $\mathbf{r} \times \mathbf{t}$ and $\mathbf{r} \times \mathbf{n}$ in its last row. For the first finger, $$\mathbf{r}_1 \times \mathbf{t}_1 = (-w)(-1) - (h)(0) = w$$ and $$\mathbf{r}_1 \times \mathbf{n}_1 = (-w)(0) - (h)(1) = -h$$. Doing the same for the second finger and placing the two next to each other gives:
+
+$$
+\mathrm{G} = \begin{bmatrix} \mathrm{J}_{c,1} & \mathrm{J}_{c,2} \end{bmatrix} = \begin{bmatrix} 0 & 1 & 0 & -1 \\ -1 & 0 & 1 & 0 \\ w & -h & w & h \end{bmatrix}
+$$
+
+_Step 2: Form closure?_ The columns for the two normals are $(1, 0, -h)$ and $(-1, 0, h)$. One is the negative of the other so $$\mathrm{G}_n$$ has rank 1, and not 3. The grasp is not in form closure.
+
+_Step 3: Frictional force closure?_ The rank of $\mathrm{G}$ is 3, which is what we need. For the internal forces, we look for $$\mathrm{G} \mathbf{f}_c = 0$$. The first row says that the two normal forces are equal, the second row says that the two tangential forces are equal, and the third row then says that the tangential forces are zero. So, the only internal force is the squeeze,
+$$\mathbf{f}_{c} = (0, f, 0, f)$$, and it points along the axis of both friction cones. This is in the interior of the cones for _any_ $\mu > 0$, and we have frictional force closure!
+
+_Step 4: How good is it?_ In LP2, the total normal force is limited to $N = 2$, so the best we can do is $f = 1$. The distance to the edge of the friction cone is then:
+
+$$
+d^* = \frac{\mu}{\sqrt{1 + \mu^2}} = \sin \left( \tan^{-1} \mu \right)
+$$
+
+For $\mu = 0.5$, this is 0.45. Notice that neither $w$ nor $h$ appear in $$d^*$$, even though it would certainly be a bad idea to grasp a long object by its tip. This is a good reminder that $$d^*$$ is a crude measure. It tells us how far the squeeze is from slipping, but not how much torque we can resist.
 
 ## Antipodal Grasps and Parallel Jaw Grippers
 
@@ -697,9 +807,42 @@ hundreds of thousands of grasps if treated well) and control (a simple single de
 
 Given the popularity of this type of gripper, here we'll discuss a unique form of grasp analysis that is
 particularly well-suited for parallel jaw grippers: Antipodal grasps. A grasp is an "antipodal" grasp
-iff the line connecting the contact points lies inside both friction cones. Antipodal grasps are a special
+iff the line connecting the contact points lies inside both friction cones. In Fig. 12a, $C_1$ and $C_2$ make an antipodal grasp. The pair $C_3$ and $C_2$ does not: $C_3$ has very little friction, and the line is inside of the cone at $C_2$ but outside of the cone at $C_3$.
+
+Why does this work? The fingers can squeeze along the line connecting the two contacts. The two forces are equal and opposite and they act along the same line, so they produce neither a net force nor a net torque. This is an internal force, and it is inside of both friction cones. That is precisely our condition for force closure, and we didn't have to solve a linear program to check it.
+
+<figure>
+<p align="center">
+  <img src="figures/grasp-antipodal.png" style="width: 65vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 12:</b> (a) $C_1$ and $C_2$ are antipodal, $C_3$ and $C_2$ are not. (b) With low friction, the line between the contacts is outside of both cones and we cannot hold the disk. (c) The same contacts are antipodal with high friction.
+</figcaption>
+</figure>
+
+**A good knowledge of $\mu$ is necessary.** Consider the disk in Fig. 12b, grasped at two points that are $45^\circ$ below the horizontal through its center. The normals point to the center of the disk, so there is an angle of $45^\circ$ between the normals and the line connecting the contacts. The grasp is only antipodal if the friction cone is wider than this,
+$\tan^{-1} \mu > 45^\circ$, or $\mu > 1$. If you squeeze a wet disk like this it will shoot up and out of your fingers, but you can hold on to it if your fingers are made of rubber. It is exactly the same grasp geometrically, and $\mu$ makes all the difference.
+
+Antipodal grasps are a special
 type of force closure that are particularly amenable to parallel jaw grippers. We do note that in 3D it is impossible
 to get antipodal force closure for hard fingers unless there are more than two points of contact, since nothing resists a torque about
 the line connecting the two contacts. In industrial applications,
 it is common to look for antipodal grasp affordances from visual feedback. We will investigate this approach more in
-our Perception for Manipulation section.
+our Perception for Manipulation section. For anthropomorphic hands with 3 to 5 fingers and several joints per finger, there are many more ways to hold an object and we default to the general force closure test.
+
+People choose between many different types of grasps too. We pick up a coin with a pinch, hold a hammer with the entire hand, and carry a suitcase by hooking our fingers under the handle. If you are interested in how these are organized, take a look at the grasp taxonomies by [Cutkosky (1989)](../references.md#cutkosky1989) and [Feix et al. (2016)](../references.md#feix2016).
+
+## Beyond Static Grasps
+
+We've made good progress, but let's be honest about what we left out. Classical grasp analysis takes a snapshot of a hand and an object and asks if it is stable. There are at least three limitations to this point of view:
+
+**The object and the fingers are static.** We only asked if the grasp holds, not how we got there or what we can do from there. People reposition objects in their hands all the time. Robots can too: hands that move at very high speed can [catch objects in flight](../references.md#kim2014), and [OpenAI et al. (2018)](../references.md#openai2018) used reinforcement learning to reorient a block using a
+humanlike hand, and later to [solve a Rubik's cube](../references.md#openai2019). We'll return to these in [Reinforcement Learning](../learning/reinforcement-learning.md).
+
+**The environment plays no role.** A coin on a table is very difficult to pinch. Most of us would slide it to the edge of the table, or push down on one side of it so that the other side lifts up. The table is helping us! [Eppner et al. (2015)](../references.md#eppner2015) show that people do this constantly and that robots benefit from doing the same. In a similar spirit,
+[Chavan-Dafle et al. (2014)](../references.md#chavandafle2014) use gravity, inertia, and contact with the environment to move an object within a very simple gripper, and call this _extrinsic dexterity_. The gripper doesn't need to be dexterous if the world can help. [Chavan-Dafle et al. (2019)](../references.md#chavandafle2019) push a grasped object against the environment, and plan this using the same motion cones that
+we'll derive for [pushing](pushing.md).
+
+**A grasp is a means to an end.** We've treated the grasp as the goal. For a robot that sorts packages, it may be faster to throw the object than to place it, and then we'd choose our grasp accordingly ([Zeng et al., 2019](../references.md#zeng2019)). If the object is surrounded by clutter, then we may need to push it first in order to grasp it ([Zeng et al., 2018](../references.md#zeng2018)).
+
+This last point is a good place to continue. What can we do with an object if we can't grasp it at all? This takes us to [Planar Pushing](pushing.md).

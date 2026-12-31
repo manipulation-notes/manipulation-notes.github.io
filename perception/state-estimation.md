@@ -6,8 +6,21 @@ math: true
 
 # State Estimation Through Contact
 
-In [Pose Estimation](pose-estimation.md) we used cameras to find an object before touching it. In this section, we'll continue to estimate the state while the robot is in contact with the object. This is what people do all the time. You can find your keys at the bottom of a bag without looking, and you can tell if a cup is about to slip out of your hand. The objective of this section is to
+In [Pose Estimation](pose-estimation.md) we used cameras to find an object before touching it, and in [Tactile Sensing](tactile.md) we learned how to feel it. In this section, we'll continue to estimate the state while the robot is in contact with the object. This is what people do all the time. You can find your keys at the bottom of a bag without looking, and you can tell if a cup is about to slip out of your hand. The objective of this section is to
 understand what contact tells us about the world and how to make use of it.
+
+## A Bit of Vocabulary
+
+There are a few words that sound alike and mean very different things. It pays off to keep them apart:
+
+| | | Example |
+|---|---|---|
+| State $$\mathbf{s}_t$$ | What is actually true. We never get to see it! | The exact pose of a box on the table |
+| Observation $$\mathbf{o}_t$$ | What our sensors tell us, noise and all | An image, or the force at the wrist |
+| Belief $$b(\mathbf{s}_t)$$ | What we think the state could be, and how likely each option is | "Probably near the edge, give or take 1 cm" |
+| Action $$\mathbf{a}_t$$ | What the robot does | Move the finger 1 cm to the right |
+
+A common mistake is to treat an observation as if it were the state. When a pose estimator tells us that the box is at $x = 41.7$ cm, this is an observation. Our job is to maintain the best possible belief about the state, given everything that we have done and everything that we have seen.
 
 ## Estimation as Inference
 
@@ -29,6 +42,20 @@ $$
 The first step uses a model of the dynamics to ask "where would the object go if I did this?" and the second step uses a model of the sensor to ask "would I have measured this if the object were there?". The first model is exactly what we studied in [Mechanics](../mechanics/preliminaries.md), for example how an object moves when we [push](../mechanics/pushing.md) it. **A good model of contact
 helps us to estimate the state, and not just to plan.**
 
+Let's see what this looks like for a robot that lives on a line, shown in Fig. 1. There is a wall on the left, and the robot can measure its distance to the wall. At first we have a good idea of where it is. Then it drives to the right. Wheels slip, so we don't know exactly how far it went, and our belief shifts _and_ gets wider. **Every action costs us a bit of certainty.** Now we measure the distance to the wall. Only some of the positions that we had in mind agree with this
+measurement, so the belief becomes narrow again. Then we start over: predict, correct, predict, correct.
+
+<figure>
+<p align="center">
+  <img src="figures/belief-1d.png" style="width: 100%; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 1:</b> The belief of a robot on a line. <b>Left Panel:</b> Where we start. <b>Middle Panel:</b> After the prediction step. <b>Right Panel:</b> After the correction step. The dashed line is the belief from the middle panel.
+</figcaption>
+</figure>
+
+Notice that the final belief is not centered at the measurement. It is somewhere between the prediction and the measurement, and closer to the one that we trust more.
+
 The equations are simple but the integral is not. The two most common ways of dealing with it are:
 
 - **Kalman filters** ([Kalman, 1960](../references.md#kalman1960)) assume that the belief is a Gaussian, so that we only have to keep track of a mean and a covariance. They are exact for linear systems and extensions exist for nonlinear ones. They are fast and work very well when there is one likely answer.
@@ -36,25 +63,24 @@ The equations are simple but the integral is not. The two most common ways of de
 
 ## Sensing Contact
 
-What can we measure when the robot makes contact?
+What can we measure when the robot makes contact? Here is a short reminder from [Tactile Sensing](tactile.md):
 
 - **Joint angles and torques** come with the robot. If we know where the robot is and what it is touching, then we know something about where the object is. Many robots also measure the torque at the joints, from which we can detect that something is pushing on the arm.
 - **Force/torque sensors** are usually placed at the wrist, and measure the total force and torque applied to the hand. They are accurate and fast, but they add up everything that the hand is touching.
-- **Tactile sensors** are placed at the fingertips and measure what is happening over the contact patch. A popular design is to look at the back of a soft gel with a small camera, and to infer the shape of the contact from how the gel deforms. Examples are GelSight ([Yuan et al., 2017](../references.md#yuan2017)) and DIGIT ([Lambeta et al., 2020](../references.md#lambeta2020)). The soft-bubble
-  grippers of [Kuppuswamy et al. (2020)](../references.md#kuppuswamy2020) use the same principle with an air-filled membrane and a depth camera, for a larger and much more compliant contact. By tracking how the surface stretches, we can also measure shear and detect when an object is about to slip.
+- **Tactile sensors** are placed at the fingertips and measure what is happening over the contact patch: its shape, how it stretches, and when it is about to slip.
 
 Vision tells us a little about everything in the scene. Touch tells us a lot about one small part of it.
 
 ## What Does Contact Tell Us?
 
-Let's use an example to build our intuition. There is a box on the table and we have a rough idea of where it is from a camera. We know its shape and orientation, and to keep things simple it does not move when we touch it. A finger moves to the right until it feels contact. Fig. 1 shows how our belief changes.
+Let's use an example to build our intuition. There is a box on the table and we have a rough idea of where it is from a camera. We know its shape and orientation, and to keep things simple it does not move when we touch it. A finger moves to the right until it feels contact. Fig. 2 shows how our belief changes.
 
 <figure>
 <p align="center">
   <img src="figures/contact-belief.png" style="width: 100%; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 1:</b> The belief over the position of a box. Each dot is a possible location for the center of the box, and the cross is its true center. <b>Left Panel:</b> The estimate from a camera. <b>Middle Panel:</b> The finger moves without making contact. <b>Right Panel:</b> The finger touches the box.
+  <b>Fig. 2:</b> The belief over the position of a box. Each dot is a possible location for the center of the box, and the cross is its true center. <b>Left Panel:</b> The estimate from a camera. <b>Middle Panel:</b> The finger moves without making contact. <b>Right Panel:</b> The finger touches the box.
 </figcaption>
 </figure>
 
@@ -72,9 +98,57 @@ This is one equation, so it removes one dimension from the belief. In our exampl
 
 You'll notice that the belief in the right panel looks nothing like a Gaussian. In fact, the average of all of the dots is a position where the finger is almost 9 mm _inside_ of the box! This is a warning for methods that summarize the belief with a mean and a covariance.
 
+### The Contact Manifold
+
+Let's work out what a contact manifold looks like when the object can also rotate. In Fig. 3, a square with sides of length $a$ touches a long and flat finger. The robot knows where its own finger is, so let's place our frame on its surface, at $x = 0$. The state of the square is $\mathbf{s} = [x, y, \theta]^T$, where $(x, y)$ is its center and $\theta$ is the angle between the finger and the lower side of the square.
+
+<figure>
+<p align="center">
+  <img src="figures/contact-manifold.png" style="width: 100%; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 3:</b> <b>Left Panel:</b> A square with $a = 10$ cm touches a flat finger with its corner, at a height of $y_c$. <b>Middle Panel:</b> All of the states in which the square touches the finger form a surface. If we also know $y_c$, then we are left with the orange curve. <b>Right Panel:</b> The pose measured by a camera (dashed), and the closest pose on the curve.
+</figcaption>
+</figure>
+
+As long as the square is not touching the finger, any pose is possible and the force sensor has nothing to say. When it does touch the finger, it does so with a corner. To get from the corner to the center, we walk half of a side along each of the two edges:
+
+$$
+\begin{aligned}
+    x & = \frac{a}{2} \left( \sin \theta + \cos \theta \right) \\
+    y & = y_c + \frac{a}{2} \left( \sin \theta - \cos \theta \right)
+\end{aligned}
+\quad \quad \quad 0 \leq \theta \leq \frac{\pi}{2}
+$$
+
+where $y_c$ is where the corner touches the finger. We started with three unknowns, $(x, y, \theta)$, and now we have two, $(y_c, \theta)$. This is the surface in the middle panel. If the finger can also feel _where_ it is being touched, then we know $y_c$ too and there is only one unknown left: the angle.
+
+Now let's put it to use. Say that a camera measures the position to within about 8 mm along each axis, and the angle to within about 6 degrees. On average, its estimate of the center is off by 10 mm, and it often places the square inside of the finger or floating next to it. If we feel the contact and look for the most likely pose _on the curve_, then the average error drops to 4.4 mm, and the angle becomes more accurate as well. All of the improvement comes from knowing that there is contact, and where.
+
+### An Object in the Hand
+
+Here is a second example that you can try at your desk. Close your eyes, and pick up a pencil between two fingers. What do you know about it? The two fingers are flat, and the pencil can't be inside of either of them. If $$\mathbf{r}_i$$ are the points on the surface of the pencil, then each finger gives us a half-plane that they have to stay in:
+
+$$
+\mathbf{n}_1^T \mathbf{r}_i \leq b_1, \quad \quad \mathbf{n}_2^T \mathbf{r}_i \leq b_2
+$$
+
+where the normals point into the fingers. Since the pencil is touching both of them, some of the points are exactly at the boundary. This tells us the angle of the pencil and where it is from side to side. But, you have no idea how far it sticks out, because sliding it along your fingers changes nothing about what you feel.
+
+<figure>
+<p align="center">
+  <img src="figures/marker-in-hand.png" style="width: 70vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 4:</b> A pencil between two fingers. Each contact removes one of the things that we don't know.
+</figcaption>
+</figure>
+
+So, what do you do? You lower your hand until the tip touches the table. You know how high your hand is above the table, and now you know everything about the pencil. **When one contact isn't enough, make another one.** We are counting the same thing that we counted in [Grasp Analysis](../mechanics/grasp-analysis.md), where every contact took away some of the freedom of the object to move. There, it was about holding the object. Here, it is about knowing where it is, and the mathematics is the same.
+
 ### Why Particle Filters Struggle with Contact
 
-If the belief isn't a Gaussian, then a particle filter seems like the right choice. However, there is a problem. The contact manifold is infinitely thin, so the chance that one of our particles lands exactly on it is zero. We can only hope that some of them are close. In our example, we start with 500 particles, and when the finger touches the box:
+If the belief isn't a Gaussian, then a particle filter seems like the right choice. However, there is a problem. The contact manifold is infinitely thin, so the chance that one of our particles lands exactly on it is zero. We can only hope that some of them are close. Let's return to the box and the finger in Fig. 2, where we start with 500 particles, and when the finger touches the box:
 
 | Our sensor can locate the contact to within | Particles that agree with the measurement |
 |---|---|
@@ -120,6 +194,40 @@ $$
 
 where $g$ is our model of the dynamics, $h$ is our model of the sensor, and the subscripts denote that each term is weighted by how much we trust it. This is a nonlinear least squares problem and it has a lot of structure, since each term only depends on one or two of the states. It is often drawn as a _factor graph_, and there are very efficient solvers that can add a new measurement without starting over. In practice, the
 contact constraint is often added as another term in the cost.
+
+### Letting the Physics Clean Up
+
+The problem above needs to be told when there is contact. As we saw in [Tactile Sensing](tactile.md#did-we-touch-something), this is not always clear from the measurements, and one wrong answer can throw off the entire estimate. Can we find out when contact happens as a part of the same problem?
+
+We already know how to! The [complementarity constraints](../mechanics/dynamic-interactions.md#linear-complementarity-formulation-for-contact) say that either the distance is zero or the force is zero, without having to say which. So, let's estimate the forces along with the states, and ask for the ones that are closest to our measurements $$\hat{\mathbf{s}}_k$$ and $$\hat{\mathbf{f}}_k$$ while obeying the laws of physics:
+
+$$
+\begin{aligned}
+    \min_{\mathbf{s}, \, \mathbf{f}} \quad & \sum_{k} \lVert \mathbf{s}_k - \hat{\mathbf{s}}_k \rVert^2_{\boldsymbol{\Sigma}_s} + \lVert \mathbf{f}_k - \hat{\mathbf{f}}_k \rVert^2_{\boldsymbol{\Sigma}_f} & \\
+    \text{s.t.} \quad & 0 \leq \psi(\mathbf{s}_k) \perp f_{n,k} \geq 0 & \text{No force at a distance} \\
+    & \lvert f_{t,k} \rvert \leq \mu f_{n,k} & \text{Coulomb friction} \\
+    & \mathbf{s}_{k+1} = g(\mathbf{s}_k, \mathbf{a}_k, \mathbf{f}_k) & \text{Mechanics}
+\end{aligned}
+$$
+
+Here, we use $k$ for the time-step so that we don't confuse it with the tangential force $f_t$, and the constraints have to hold at every step. The last constraint is whichever model fits the problem, for example the limit surface when we [push](../mechanics/pushing.md) an object along a table, or the time-stepping equations when it [bounces](../mechanics/dynamic-interactions.md).
+
+Fig. 5 shows this at work on the simplest example that we can think of. A finger moves to the right until it hits a box, and then pushes it along. We have a camera that measures the position of the box, and a force sensor in the finger. Both are noisy, and about a quarter of the camera measurements place the box _inside_ of the finger.
+
+<figure>
+<p align="center">
+  <img src="figures/contact-smoothing.png" style="width: 100%; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 5:</b> A finger pushes a box along a line. <b>Left Panel:</b> The position of the box as measured by a camera, and our estimate. The box can't be in the shaded region because the finger is there. <b>Right Panel:</b> The force at the finger as measured by the sensor, and our estimate.
+</figcaption>
+</figure>
+
+There are only two options at each point in time: either the box is at rest and there is no force, or it is touching the finger and there is friction to overcome. The two sensors have to agree on when the switch happens. Averaged over many trials, the error in the position goes from 4.5 mm for the camera to 0.4 mm for our estimate, and the time of contact is almost always correct. The position tells us about the force, the force tells us about the position, and the mechanics connects the two.
+
+In this example, we could simply try every possible time for the switch. With more objects and more contacts, the number of combinations explodes, and this is the main limitation of these methods. In practice, we use a solver for complementarity constraints or one of the [smooth contact models](../mechanics/smooth-contact.md).
+
+### Where the Field is Going
 
 This is a very active area of research:
 

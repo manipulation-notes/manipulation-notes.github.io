@@ -58,8 +58,13 @@ The simplest version of RL in manipulation has only one step. Recall from [Imita
 3. Check if the grasp worked. The reward is 1 if it did, and 0 otherwise.
 4. Update the network so that the prediction at this pixel is closer to the reward, and return to step 1.
 
-Since there is only one step, $Q$ is just the probability of success and we've turned RL into classification with labels that the robot collects on its own. [Zeng et al. (2018)](../references.md#zeng2018) extended this idea to two types of actions, pushing and grasping, and to more than one step. A push does not pick up anything so it receives no reward for a grasp, but it can
-separate objects so that the _next_ grasp succeeds. This is the discount factor $\gamma$ at work: the robot learns to push because of what it makes possible later.
+Since there is only one step, $Q$ is just the probability of success and we've turned RL into classification with labels that the robot collects on its own.
+
+Let's be a little more precise about what an action is. If we always grasp from above, then a grasp has four numbers, $\mathbf{a} = (x, y, z, \theta)$: where to go, and how to turn the gripper. Two of these come from the choice of the pixel, and the height $z$ comes from the depth at this pixel. This is sometimes called a 2.5D problem, since we aren't using all of 3D space. To choose the angle, there is a neat trick. We rotate the _image_ and only ever consider grasps along one direction. If we do this for 16 rotations, then the network gives us 16 maps, and we choose the best
+pixel from all of them. The network never has to learn what a rotation is.
+
+[Zeng et al. (2018)](../references.md#zeng2018) extended this idea to two types of actions, pushing and grasping, and to more than one step. There is one network for each of them, and both look at the same rotated images. The robot executes whichever action has the largest $Q$. A successful grasp gets a reward of 1. A push does not pick up anything, so it only gets a reward of 0.5 for changing the scene. But, it can
+separate objects so that the _next_ grasp succeeds. This is the discount factor $\gamma$ at work: the robot learns to push because of what it makes possible later. It is also a nice example of the [interactive perception](../perception/vision.md#when-in-doubt-push-it) that we discussed earlier, except that here nobody told the robot to do it.
 
 ## Why is Manipulation Hard for Reinforcement Learning?
 

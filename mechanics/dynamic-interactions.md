@@ -124,6 +124,16 @@ in the interior (sliding vs. sticking). These boundaries are described in the jo
 configurations. Contact modes are a convenient language to describe the hybrid dynamics induced by contact and we will
 use them frequently in the rest of the course.
 
+Here is a summary for the point mass, where $v_n$ and $v_t$ denote the velocity along the contact normal and the tangent:
+
+| Mode | Motion | Contact force |
+|---|---|---|
+| No contact | $v_n > 0$ | $f_n = 0$ and $f_t = 0$ |
+| Sticking | $v_n = 0$ and $v_t = 0$ | Inside or on the boundary of the friction cone |
+| Sliding | $v_n = 0$ and $v_t \neq 0$ | On the boundary of the friction cone, opposing $v_t$ |
+
+In the language of hybrid systems, the conditions that take us from one mode to another are called _guards_. Within each mode the dynamics are smooth and well-behaved. Everything that is difficult about contact happens at the guards.
+
 ## Extended-Body Contact Mechanics
 
 The hypothetical point mass case we studied is instructional in understanding the basics of the friction cone. In
@@ -189,8 +199,20 @@ $$
 \mathrm{V}\mathbf{z} + \mathbf{p} \geq 0 \quad \perp \quad \mathbf{z} \geq 0
 $$
 
-where the $\perp$ notation is interpreted element-wise and implies that at least one of the expressions on either side
+where $\mathbf{z}, \mathbf{p} \in \mathbb{R}^n$ and $\mathrm{V} \in \mathbb{R}^{n \times n}$. We are given $\mathrm{V}$ and $\mathbf{p}$, and we are looking for $\mathbf{z}$. The $\perp$ notation is interpreted element-wise and implies that at least one of the expressions on either side
 takes on the value zero. We refer to this notation as the **canonical LCP** and refer back to it later in the notes.
+
+Why element-wise? The dot product of two vectors can usually be zero without any of their elements being zero, since positive and negative terms cancel. Here, both of the vectors are non-negative so there is nothing to cancel. The only way for the sum to be zero is for every single term to be zero. Fig. 4a shows what this looks like for one of the elements. The solution
+has to lie on the L-shaped line: anywhere along one of the two axes, but never in between. Compare this to the constraints that we've seen in [linear and quadratic programs](optimization.md), where we were allowed to be anywhere inside of the feasible set. With $n$ elements there are $2^n$ ways of choosing one side of the L for each. **Each contact mode is one of these choices.**
+
+<figure>
+<p align="center">
+  <img src="figures/dynamic-distance.png" style="width: 55vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 4:</b> (a) Complementarity. At least one of the two sides has to be zero. (b) The distance of a polygon to flat ground is the height of its lowest corner. We assume contact when it is below the threshold $\epsilon_\psi$.
+</figcaption>
+</figure>
 
 The objective function of the LCP is a quadratic cost term, subject to inequality constraints that ensure it is at
 least equal to zero. In fact, LCPs are closely related to quadratic programs. If we take a convex quadratic program of the form:
@@ -211,6 +233,9 @@ $$
 $$
 
 and $\mathbf{z}$ stacks $\mathbf{x}$ and the Lagrange multipliers of $\mathrm{A}\mathbf{x} \geq \mathbf{b}$.
+
+We can go in the other direction too. The LCP is itself a quadratic program with cost $\frac{1}{2} \mathbf{z}^T (\mathrm{V} + \mathrm{V}^T) \mathbf{z} + \mathbf{p}^T \mathbf{z}$. So, why don't we hand it to a QP solver and call it a day? The catch is that for contact with friction $\mathrm{V} + \mathrm{V}^T$ typically has negative eigenvalues, which means that the cost is not a bowl
+and that the problem is [not convex](optimization.md#is-every-problem-this-nice). Keep this in mind for [Smooth Contact Models](smooth-contact.md), where we'll change the contact model a little bit to make it convex.
 
 In the remainder of this section, we follow the derivations of [Stewart and Trinkle (1996)](../references.md#stewart1996)
 and [Stewart (2000)](../references.md#stewart2000) to show how we arrive at this formulation. I recommend the
@@ -319,6 +344,13 @@ $$
 where $0 \leq \epsilon \leq 1$ is called the coefficient of restitution and loosely defines how bouncy the interaction
 is. The intuition here is that the contact point normal velocity is flipped in direction and scaled by $\epsilon$,
 implying separation of the bodies.
+When $f_n > 0$ the right hand side is zero, and rearranging it gives:
+
+$$
+\mathrm{J}_n^T \mathbf{v}_{t+1} = - \epsilon \, \mathrm{J}_n^T \mathbf{v}_t
+$$
+
+For $\epsilon = 1$ the object leaves the ground as fast as it arrived, and for $\epsilon = 0$ we get the plastic contact from before.
 
 **Relative motion constraint:** With the above two constraints, we can resolve for the normal contact force; however, we
 have not said anything about the tangential frictional reaction force or its direction yet. The variables of an LCP
@@ -391,7 +423,7 @@ $$
 \end{aligned}
 $$
 
-where now $\mathrm{J}_c \mathbf{f}_c = \mathrm{J}_n f_n + \mathrm{D} \mathbf{f}_t$. The constraints are hinting at the
+where now $\mathrm{J}_c \mathbf{f}_c = \mathrm{J}_n f_n + \mathrm{D} \mathbf{f}_t$. In the order that they are written, the four constraints answer four questions: 1) are we in contact? 2) how hard does the ground need to push so that we don't penetrate? 3) in which direction does friction point? and 4) how large is friction? The unknowns are $$\mathbf{v}_{t+1}$$, $$\mathbf{q}_{t+1}$$, and the contact forces. Everything else is known at time $t$. The constraints are hinting at the
 LCP formulation we are aiming towards; however, the equations of motion are not in the appropriate form. Before
 continuing our derivation, we will make a note about the first complementarity constraint (distance and normal force):
 
@@ -400,8 +432,8 @@ its value is above a threshold $\epsilon_\psi$, we set $f_n = 0$ and continue to
 when the distance function is sufficiently close to zero (or negative) do we assume contact has occurred and
 $f_n \geq 0$. We do this because of the time-stepping: the distance function jumps from one time-step to the next, which
 means that the objects will almost never be exactly in contact. They will either be slightly apart or slightly
-penetrating. Modern simulators play a number of interesting numerical tricks to better approximate the instant of
-contact; however, this treatment is beyond the scope of this course.
+penetrating. Put differently, the set of configurations with $\psi = 0$ has zero measure, and waiting to land exactly on it is like waiting for a clock to show precisely noon while only looking at it every few seconds. The threshold should be related to the size of the time-step. An object that approaches with a velocity $v_n$ covers a distance of $\lvert v_n \rvert \Delta t$
+in one step, so this is a natural choice.
 
 With the note above in mind, we replace $$\mathbf{v}_{t+1}$$ from the equations of motion into the constraints and write:
 
@@ -427,6 +459,9 @@ where the equations of motion and contact constraints are written in the **canon
 beginning of this subsection. This LCP can be solved with a pivoting method called Lemke's algorithm. We note that the
 solution is not always unique, i.e. there can be more than one motion that is consistent with rigid-body contact and Coulomb friction.
 In [Smooth Contact Models](smooth-contact.md), we will discuss how many simulators relax this formulation to get around this.
+
+Once we have $\mathbf{z}$, we place the forces back into the equations of motion to get $$\mathbf{v}_{t+1}$$, and then $$\mathbf{q}_{t+1}$$. Take a moment to appreciate what just happened. The LCP gave us the motion of the object, the contact forces, and the contact mode all at once, and they are all consistent with each other. The value of $\lambda$ tells us which mode we are in: if it is zero then
+the contact is sticking, and otherwise it is sliding.
 
 You may be wondering what happens during an impact, where the velocity changes instantaneously. In this case, the smaller
 we make $\Delta t$, the larger the force $f_n$ becomes. However, the product $\Delta t f_n$ (a.k.a. the impulse) stays
@@ -465,7 +500,13 @@ must add up to cancel our push, but there are many ways to divide it between the
 ### Time-stepping and the Simulation Algorithm
 
 Now that we have derived the equations of motion and the corresponding contact constraints, we would like to simulate the
-object undergoing frictional interaction. To do this, we use the following algorithm:
+object undergoing frictional interaction. Imagine throwing a block at the ground. We are given its initial configuration $$\mathbf{q}_0$$ and velocity $$\mathbf{v}_0$$, its geometry, its inertia matrix $\mathrm{M}$, and the parameters $\mu$ and $\epsilon$. What we'd like to know is its trajectory, i.e. the configuration and velocity at every time-step:
+
+$$
+\begin{bmatrix} \mathbf{q}_0 & \mathbf{q}_1 & \cdots & \mathbf{q}_{N} \\ \mathbf{v}_0 & \mathbf{v}_1 & \cdots & \mathbf{v}_{N} \end{bmatrix}
+$$
+
+To do this, we use the following algorithm:
 
 ```
 Algorithm 1: Simulate Rigid-body Basic
@@ -490,17 +531,41 @@ in the previous subsection.
 
 Collision checking is, typically, the most computationally expensive operation of rigid-body simulators. This is because
 computing the geometric intersection of complex shapes tends to be expensive. In many practical simulators, complex
-geometries are approximated by primitive shapes to speed up the operation. The details of implementation are beyond the
-scope of our study. An important role of collision detection is to identify where the contact occurs on bodies. This
-information is used to compute Jacobians.
+geometries are approximated by primitive shapes to speed up the operation. An important role of collision detection is to identify where the contact occurs on bodies. This
+information is used to compute Jacobians. We devote [an entire section](collision-detection.md) to how this works in general.
 
-Fig. 4 shows an example of simulating the dynamic frictional interaction using the algorithm we described.
+For our block and flat ground it is simple. The point of a polygon that is closest to the ground is always one of its corners (Fig. 4b), so the distance is the height of the lowest one:
+
+$$
+\psi(\mathbf{q}_t) = \min (h_1, h_2, h_3, h_4)
+$$
+
+Each corner has its own contact Jacobian, since each has its own vector $\mathbf{r}$ from the COM. The corners below the threshold are in contact, and their Jacobians are the ones that go into the LCP.
+
+Small errors add up over time, and after a while the block may slowly sink into the ground. A simple fix is to check for penetration at the end of each step and to push the block back out along the contact normal by the depth of the penetration. This is practical but not free: lifting an object by $h$ adds $mgh$ of energy that came from nowhere. If you've ever seen
+objects in a simulation jitter, or suddenly explode, this type of correction is often to blame.
+
+Fig. 5 shows an example of simulating the dynamic frictional interaction using the algorithm we described.
 
 <figure>
 <p align="center">
   <img src="figures/chapter-1-bouncing.png" style="width: 50vw; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 4:</b> Example of dynamic bouncing with frictional contact.
+  <b>Fig. 5:</b> Example of dynamic bouncing with frictional contact.
 </figcaption>
 </figure>
+
+A simulator is a wonderful tool for building intuition, since we can change one thing at a time. Fig. 6 shows two squares that are thrown in exactly the same way, and the only difference is the coefficient of friction. On the slippery ground, the square lands and slides for a long time. On the rough ground the corner sticks as soon as it lands, and the square trips over it and
+rolls onto its next side. What do you think happens if we change the coefficient of restitution instead?
+
+<figure>
+<p align="center">
+  <img src="figures/dynamic-friction.png" style="width: 60vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 6:</b> A square is thrown to the right with the same initial conditions in both cases, and with $\epsilon = 0.3$. The orange line is the path of the COM. A larger coefficient of friction doesn't only make the square stop sooner, it changes what happens.
+</figcaption>
+</figure>
+
+This sensitivity is typical of contact and it is a challenge for us. If we don't know $\mu$ very well, then we can't be sure which of the two outcomes we'll get. We'll come back to this when we estimate [the parameters of a contact model from data](../perception/state-estimation.md).

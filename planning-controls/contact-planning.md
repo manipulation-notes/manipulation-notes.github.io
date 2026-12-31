@@ -6,6 +6,11 @@ math: true
 
 # Planning Through Contact
 
+When we [planned pushes](push-planning.md), we decided how the object should move and let the mechanics of pushing worry about the forces. This is possible because friction with the table holds the object in place whenever we stop. In this section, we'll look at problems where this is no longer the case. If we want to balance a block on its corner, or tip it over, then the forces are the plan! We need to decide where to touch, how hard to push,
+and in which direction, all at the same time.
+
+We'll do so by writing down what we want as a cost, and the mechanics of contact as constraints. This gives us an optimization problem that we can hand over to a solver. If terms such as "quadratic program" are new to you, then take a look at our [Primer on Optimization](../mechanics/optimization.md) first.
+
 ## Balancing and Pivoting
 
 ### Balancing in the Plane

@@ -14,6 +14,7 @@ Needs Google Chrome (or Chromium) and Ghostscript, e.g. "brew install ghostscrip
 import argparse, datetime, html, os, re, shutil, subprocess, sys, tempfile, urllib.parse, urllib.request
 
 LIVE = "https://manipulation-notes.github.io/"
+LICENSE = "https://creativecommons.org/licenses/by/4.0/"
 MAX_MB = 5  # Google Scholar does not index files larger than this
 CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "google-chrome", "chromium", "chromium-browser"]
 
@@ -106,10 +107,11 @@ def main():
                 last = part
             rows.append(f'<div class="row"><span><a href="#{slug[page]}">{name}</a></span><span>{pages[i] if pages else ""}</span></div>')
         front = body("index.html")
-        note = re.search(r"<p><strong>Note</strong>.*?</p>", front, re.S)
+        note = re.search(r"<p><strong>Note</strong>.*?</p>(?:\s*<p><strong>License</strong>.*?</p>)?", front, re.S)
         preface = front[front.index("</h3>", front.index('id="home--preface"')) + 5:]
         h = [f'<div id="title-page"><h1>{html.escape(title)}</h1><p class="author">{html.escape(author)}</p><p>{date}</p>'
-             f'<p>The latest version of these notes is available at <a href="{LIVE}">{LIVE.rstrip("/")}</a></p></div>',
+             f'<p>The latest version of these notes is available at <a href="{LIVE}">{LIVE.rstrip("/")}</a></p>'
+             f'<p>Licensed under <a href="{LICENSE}">Creative Commons Attribution 4.0</a></p></div>',
              f'<div class="chapter-start" id="contents"><h1 class="chapter">Contents</h1>{"".join(rows)}</div>',
              f'<div class="chapter-start"><h1 class="chapter">Preface</h1>{preface}{note[0] if note else ""}</div>']
         for part, name, page in chapters:
@@ -152,7 +154,8 @@ def main():
         open(info, "w").write(f"[ /Title {q(title)} /Author {q(author)} /DOCINFO pdfmark\n")
         small = os.path.join(tmp, "small.pdf")
         subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.6", "-dDownsampleColorImages=true", "-dColorImageDownsampleType=/Bicubic",
-                        "-dColorImageResolution=170", "-dColorImageDownsampleThreshold=1.1", "-dDownsampleGrayImages=true", "-dGrayImageResolution=170", f"-sOutputFile={small}", raw, info], check=True)
+                        "-dColorImageResolution=125", "-dColorImageDownsampleThreshold=1.0", "-dDownsampleGrayImages=true", "-dGrayImageResolution=125", "-dGrayImageDownsampleThreshold=1.0",
+                        f"-sOutputFile={small}", raw, info], check=True)
         shutil.copyfile(small, out)
     mb = os.path.getsize(out) / 1e6
     print(f"{os.path.normpath(out)}: {len(chapters)} sections, {mb:.1f} MB, dated {date}")

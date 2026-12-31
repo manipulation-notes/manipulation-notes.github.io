@@ -58,12 +58,41 @@ The resulting autonomous dynamical system is guaranteed to converge to $\mathbf{
 This convergence is asymptotic as long as $k_d > 0$ and $k_s > 0$ and the robot has a positive mass.
 Further, even if we move $\mathbf{x}_g$, the system will actively track this point. The importance of this result
 cannot be overstated, by simply choosing a spring and damper control law, we can drive our system to any
-desired goal state from any initial state. We note that with our current formulation, the path towards the goal is always a straight line (when starting from rest), and the speed at which we travel along this path is determined by the spring and
+desired goal state from any initial state.
+
+You've likely seen this equation before. It is the mass-spring-damper from your dynamics class, and it is also the equation for the charge in a circuit with a resistor,
+an inductor, and a capacitor. We've borrowed a system that we understand very well and asked our robot to behave like it. Another way of picturing this is as a landscape
+that slopes towards $$\mathbf{x}_g$$ from everywhere, where the robot is a ball that rolls down to the bottom. This is why the goal is often called an _attractor_.
+
+We note that with our current formulation, the path towards the goal is always a straight line (when starting from rest), and the speed at which we travel along this path is determined by the spring and
 damper coefficients. It is entirely possible to design under-damped (over-shooting) or over-damped (no overshoot)
 dynamical systems depending on our needs.
 
-DMPs address these limitations by giving us more flexibility over the path traveled and the speed along the path. The idea is to keep
-the spring and damper, and to add a forcing term to the equations of motion:
+### How Do We Get More Than a Straight Line?
+
+There are many reasons why we might not want to travel in a straight line. There may be something in the way, or the task may ask for a particular motion, such as scooping. How
+should we change the forces that we apply? This is a good question to think about before reading on. Here are three answers that usually come up in class:
+
+1. **Add another spring.** For example, we could attach a spring that pulls the robot to the side, perpendicular to its path. This does bend the path. But the spring keeps pulling after
+we arrive, so the robot comes to rest somewhere between its goal and the other end of the spring.
+2. **Add intermediate goals.** We first move to a point next to the obstacle and then to $\mathbf{x}_g$. This works and it is used all the time. Somebody has to choose these points and decide when to switch
+between them, and we need to do it all over again when the goal moves.
+3. **Add a force that depends on where we are.** For example, the obstacle could push the robot away when it gets close.
+
+The third idea is the most flexible one, and Fig. 1 shows how it can fail. The robot that starts directly behind the obstacle gets stuck at the point where the push from the obstacle
+balances the pull from the goal. This is called a _local minimum_: in our landscape, we've accidentally dug a second hole.
+
+<figure>
+<p align="center">
+  <img src="figures/dmp-vector-field.png" style="width: 100%; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 1:</b> The motion of a point robot from four starting points. The arrows show the force on the robot when it is at rest. <b>Left Panel:</b> With only a spring and damper, all of the paths are straight lines. <b>Middle Panel:</b> An obstacle that pushes the robot away bends the paths, but one of the robots gets stuck. <b>Right Panel:</b> A force that fades over time bends the paths (the arrows are drawn for one moment in time), and all of the robots reach the goal.
+</figcaption>
+</figure>
+
+So, whatever force we add must do two things. It should let us shape the path in any way we like, and it should not create new places for the robot to get stuck or cause it to become unstable. DMPs do this with one very
+simple trick: **the added force fades away.** We keep the spring and damper, and add a forcing term to the equations of motion:
 
 $$
 m \ddot{\mathbf{x}} + k_d \dot{\mathbf{x}} + k_s(\mathbf{x} - \mathbf{x}_g ) = \mathbf{f}(s)
@@ -71,7 +100,8 @@ $$
 
 where $\mathbf{f}(s)$ pushes the robot along the path we'd like it to follow, and $s$ keeps track of how far along the movement we are. To
 keep the convergence guarantee, we make the forcing term vanish as the movement progresses. This way, the spring and damper take over
-towards the end and bring the robot to $\mathbf{x}_g$. Next, we'll discuss how to choose $s$ and $\mathbf{f}(s)$.
+towards the end and bring the robot to $$\mathbf{x}_g$$. If you think of the arrows in Fig. 1 as a vector field that carries the robot along, then the forcing term temporarily warps this field, and lets it relax back
+to its original shape. Next, we'll discuss how to choose $s$ and $\mathbf{f}(s)$.
 
 ## Canonical System
 
@@ -137,11 +167,16 @@ $$
 
 Since the forcing term is linear in the weights, this is a linear least squares problem that can be solved very efficiently.
 
+What about the centers $c_i$ and the widths $h_i$? We could also optimize over these, but the forcing term is not linear in them, and we'd be trading a problem that we can solve in one step for a nonlinear one with local minima.
+In practice, we fix them ahead of time, as we'll do below, and use a few more basis functions than we think we need.
+
+The demonstration doesn't have to come from a person. Anything that produces a good trajectory will do, such as a planner that is too slow to run on the robot, or a policy that was trained in simulation.
+
 ## Summary of DMP Properties
 
 DMPs offer several desirable properties for motion generation in robotics:
 
-- **Generalization:** DMPs can generalize a learned movement to different start and goal positions by adjusting $\mathbf{x}_0$ and $\mathbf{x}_g$.
+- **Generalization:** DMPs can generalize a learned movement to different start and goal positions by adjusting $\mathbf{x}_0$ and $$\mathbf{x}_g$$.
 - **Robustness:** DMPs naturally handle perturbations by following a stable attractor towards the goal position.
 - **Time Invariance:** The separation of the canonical and transformation systems allows the same trajectory to be executed over different time scales.
 - **Learning from Demonstration:** DMPs can be efficiently learned from a small number of demonstrations, making them practical for robot learning tasks.
@@ -167,7 +202,7 @@ so that the width of each basis function matches the spacing to its neighbors (i
 _Step 3:_ Compute the forcing term $\mathbf{f}_d(t)$ that would have produced the demonstration and solve the least squares problem for the
 weights $\mathbf{w}_i$.
 
-_Step 4:_ Roll out the DMP. Starting from $\mathbf{x}_0$ with $s_0=1$, choose a goal $\mathbf{x}_g$ and a time-scaling constant $\tau$, and integrate
+_Step 4:_ Roll out the DMP. Starting from $\mathbf{x}_0$ with $s_0=1$, choose a goal $$\mathbf{x}_g$$ and a time-scaling constant $\tau$, and integrate
 forward in time:
 
 $$
@@ -232,14 +267,14 @@ class DMP:
   <img src="figures/dmp-point-robot.png" style="width: 100%; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 1:</b> A DMP learned from a single demonstration. <b>Left Panel:</b> The DMP reproduces the demonstration, and the same weights are
+  <b>Fig. 2:</b> A DMP learned from a single demonstration. <b>Left Panel:</b> The DMP reproduces the demonstration, and the same weights are
   used to reach new goals. <b>Middle Panel:</b> The robot is pushed off of its path during the shaded part of the movement and still reaches the goal.
   <b>Right Panel:</b> The same movement is executed at different speeds by changing $\tau$.
 </figcaption>
 </figure>
 
-Fig. 1 shows the result for a single demonstration. The weights are learned once and are the same in all three panels. In the left panel, we only change
-$\mathbf{x}_g$, and the robot reaches the new goals with a movement that resembles the demonstration. In the middle panel, we push the robot away from its path
+Fig. 2 shows the result for a single demonstration. The weights are learned once and are the same in all three panels. In the left panel, we only change
+$$\mathbf{x}_g$$, and the robot reaches the new goals with a movement that resembles the demonstration. In the middle panel, we push the robot away from its path
 and the spring and damper pull it back in. In the right panel, we change $\tau$ and the robot follows the same path, only faster or slower. You'll notice
 that at no point did we have to re-plan or re-learn the movement. This is what makes DMPs so convenient in practice.
 
@@ -283,7 +318,20 @@ integrate velocities. We need to be careful near singular configurations, where 
 large joint velocities.
 
 Which one should you choose? If the goal is given relative to an object in the world (e.g., reaching for a mug that may move), then task space is the natural choice because we
-can directly set $\mathbf{x}_g$ to the location of the object. If the shape of the whole arm matters (e.g., avoiding joint limits), then joint space is easier to work with.
+can directly set $$\mathbf{x}_g$$ to the location of the object. If the shape of the whole arm matters (e.g., avoiding joint limits), then joint space is easier to work with.
 
 One final note is that we have only discussed the position of the end-effector. Orientations in 3D live in $\mathrm{SO}(3)$, where we cannot simply subtract one
 orientation from another as we did with $\mathbf{x}_g - \mathbf{x}$. DMPs can be extended to handle this by replacing the difference with a rotation error.
+
+## What if There is a Wall in the Way?
+
+Let's finish with a thought experiment. Suppose that our estimate of the goal is off by a few centimeters, and that $$\mathbf{x}_g$$ is slightly behind a wall. What will our robot do? The spring only knows that it
+hasn't arrived yet, so it keeps pulling. The robot runs into the wall, and then leans on it with the force:
+
+$$
+\mathbf{f} = k_s (\mathbf{x}_g - \mathbf{x})
+$$
+
+It doesn't matter how carefully we chose the forcing term, since by now it has faded away. If $k_s$ is large, because we wanted to be fast and accurate, then this force is also large and something is going to break. **A DMP describes how
+the robot should move, and it says nothing about what should happen when the world pushes back.** You'll notice that the answer is already hiding in the equation above: the force depends on the stiffness, and we get to choose the stiffness.
+This is the idea behind [Impedance Control](impedance.md).

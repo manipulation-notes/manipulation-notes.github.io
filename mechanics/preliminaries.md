@@ -11,6 +11,10 @@ actions (e.g., contacts and forces) that lead to desired outcomes?". These quest
 for understanding and prediction. The role of contact models is exactly to address these questions, i.e. predicting
 the outcome of the physical interactions and guiding action choices.
 
+For example, think about how you'd pick up a book that is lying flat on a table. It is too wide to grasp, and you can't get your fingers underneath. Most of us will place our fingers on the cover and drag the book until it hangs over the edge, then pinch the
+part that sticks out, and finally pivot and lift it. Without thinking about it, you chose _where_ to make contact, _how hard_ to push (enough for friction to drag the book), and _what type_ of contact to make (first sticking to the cover, then a pinch). To make these choices for a robot,
+we need a way to evaluate the outcome of an action before we take it. This is what we'll use contact mechanics for.
+
 The field of contact modeling is too broad for our introductory discussion on robotic manipulation. Instead,
 here we'll focus on the most foundational case, that of rigid-body mechanics governed by Coulomb friction.
 Understanding this class of contact models will give you the tools to understand and master more sophisticated models.
@@ -37,7 +41,8 @@ assumption allows us to simplify our analysis by neglecting this effect.
 
 The rigid-body assumption is very convenient in that it allows us to represent the position of a planar body with 3
 numbers (2 for position and 1 for orientation), and 6 numbers in 3D space (more on this shortly); however, we must
-remember that it is an assumption and in practice all objects deform to some extent. Rigid-body dynamics are a
+remember that it is an assumption and in practice all objects deform to some extent. For example, if we drop a metal rod
+on the floor it will bend and vibrate a little (this is the sound that you hear), and all of this is lost in the rigid-body model. Rigid-body dynamics are a
 relatively good approximation for stiff bodies that move slowly (small velocity and acceleration). Examples of these
 types of objects are surprisingly common in our day to day lives (e.g., pens, cellphones, mugs, etc.). Note that there
 are also plenty of objects that are not "rigid" in this sense and that scale certainly has a role to play. It is
@@ -49,6 +54,7 @@ objects (e.g., shells or sheets of paper with only two major length factors) wou
 For most of this chapter, we will assume that no two bodies intersect each other at any point in time -- a.k.a.
 non-penetration constraint. This assumption implies that the velocity of the contact points between two objects
 cannot point towards each other. We will make extensive use of this assumption in writing constraints for contact.
+We refer to the configurations that satisfy it as the _admissible_ configurations. For us, this is a _hard_ constraint: it must hold at all times and there is no trading it off against anything else.
 We will define distance functions to precisely quantify this notion when we discuss contact force constraints later in this section. We will also
 discuss [methods to relax the non-penetration constraint](smooth-contact.md) that allows smoothing of the contact interaction. Smooth
 contact models enable a number of features including passing gradients through the contact event, smooth dynamics
@@ -65,6 +71,7 @@ physically implausible scenarios. We will mostly be ignoring these effects in ou
 ## State and Configuration Space
 
 State is our way of describing everything we need to know about a system to predict its evolution over time.
+More precisely, it is the _minimum_ number of variables that we need for this prediction. If we know the state now and the forces that will be applied, then we don't need to know anything about how the system got here.
 Any single rigid-body in 3D space (far from contact) has 6 degrees of freedom, 3 linear and 3 rotational, left panel
 of Fig. 1. The state vector of this body is composed of its positions and velocities.
 The state vector can be represented using at least a 12 dimensional vector, with higher dimensional (e.g., 13D) representations
@@ -98,6 +105,15 @@ ground and the first body, and the first and second body also remove 2 degrees o
 have removed 10 degrees of freedom, leaving just 2 degrees ($\theta_1, \theta_2$) resulting in a 4 dimensional state-space.
 We usually represent state with a vector of real numbers and here denote it as $\mathbf{s}_t \in \mathbb{R}^n$.
 
+A handy way to count is:
+
+$$
+\text{dim}(\mathbf{s}_t) = 2 \times \left( \text{number of position variables} - \text{number of constraints} \right)
+$$
+
+where the 2 is there because each position comes with a velocity. In the 2-link example, this gives $2 \times (12 - 10) = 4$. There are two ways to put this to use. We can keep all 12 position variables and carry the 10 constraints along with them, which is known as _maximal coordinates_. Or, we can find
+the 2 numbers that are left ($\theta_1, \theta_2$) and only work with these, which is known as _minimal_ or _generalized coordinates_. Minimal coordinates are compact and never violate the constraints. Maximal coordinates are bigger but simpler to write down, and some simulators prefer them for this reason.
+
 Configuration space is a subset of state space that describes the positions of a system ([Lozano-Pérez, 1990](../references.md#lozano1990)). Fig. 2
 depicts a 2D block in the world frame and its corresponding representation in configuration space.
 Configuration space is an important concept in robotics and is frequently used to describe not only the position of objects,
@@ -112,6 +128,12 @@ but the set of admissible configurations objects are allowed to occupy. More on 
 </figcaption>
 </figure>
 
+For the block, the configuration is $\mathbf{q}_t = (x, y, \theta)$ and the state puts the configuration and its velocity together:
+
+$$
+\mathbf{s}_t = \begin{bmatrix} \mathbf{q}_t \\ \dot{\mathbf{q}}_t \end{bmatrix} = \begin{bmatrix} x & y & \theta & \dot{x} & \dot{y} & \dot{\theta} \end{bmatrix}^T
+$$
+
 ## Contact Frames and Planes
 
 <figure>
@@ -123,8 +145,10 @@ but the set of admissible configurations objects are allowed to occupy. More on 
 </figcaption>
 </figure>
 
-Consider the object depicted in the left pane of Fig. 3. We will refer to the reference frame
-attached to its center of mass (COM) as the object frame. Let's assume that the object makes contact at point $C$ with
+We'll use three types of reference frames. The _world frame_ is fixed and does not accelerate (it is inertial). This is the frame that we've been using to write down configurations. The _object frame_ is attached to the object
+and moves with it. We are free to attach it anywhere, but the center of mass (COM) is a convenient choice: when we write down forces and accelerations about the COM, the equations for the linear and the angular motion separate. The third is the _contact frame_, which we define next.
+
+Consider the object depicted in the left pane of Fig. 3, with the object frame attached to its COM. Let's assume that the object makes contact at point $C$ with
 some other object. We define the contact plane as the plane tangent to both objects, with an example shown in the middle
 pane of Fig. 3.  We define the contact frame at point $C$ with the following orthogonal axes:
 
@@ -136,6 +160,9 @@ pane of Fig. 3.  We define the contact frame at point $C$ with the following ort
   choice is somewhat arbitrary, right panel of Fig. 3. It is common to choose them such that
   they either lie along the world frame coordinates or such that they simplify approximations to the contact
   friction cone (more on this later).
+
+Each of the two objects has its own contact frame. Their normals point in opposite directions, each one into its own object, and so do their tangents: $$\mathbf{n}_2 = -\mathbf{n}_1$$ and $$\mathbf{t}_2 = -\mathbf{t}_1$$. This is Newton's third law at work. The force that object 1 applies to object 2 is
+equal and opposite to the force that object 2 applies to object 1, so in their own contact frames both have the same components.
 
 ## Force Transmissions and the Contact Jacobian
 
@@ -262,8 +289,11 @@ $$
 \mathrm{J}_c^T \dot{\mathbf{q}} = \mathrm{R}^T \mathrm{J} \dot{\mathbf{q}} = \mathrm{R}^T \mathbf{v}_c
 $$
 
-where the first component is the velocity of the contact point along $\mathbf{t}$ and the second is along $\mathbf{n}$. We'll make
-use of this when we write down constraints on how contacts are allowed to move.
+where the first component is the velocity of the contact point along $\mathbf{t}$ and the second is along $\mathbf{n}$. This is already telling us something about contact. If the object is touching something fixed, then the velocity along the normal cannot be negative since that would mean penetration. If it is zero
+the contact is maintained, and if it is positive the object is separating. We'll make use of this when we write down constraints on how contacts are allowed to move.
+
+One more thing to note is that the Jacobian may change as the object moves. In the object frame, $\mathrm{J}_c$ is constant as long as the contact point stays at the same place on the object. If we write the wrench in the world frame, then it depends on the orientation of the object, and we'd write $\mathrm{J}_c(\mathbf{q})$. If the contact
+slides or rolls along the surface of the object, then $\mathbf{r}$ and $\mathbf{n}$ change too, and so does the Jacobian.
 
 To demonstrate the versatility of the second approach, consider the two-link manipulator shown in
 Fig. 5. Let's assume that an external force is applied at point $C$. Our goal is
@@ -366,6 +396,12 @@ coefficient of friction and its static counterpart, we will ignore this effect a
 for convenience. The reason for this is that most manipulation tasks operate in the quasi-static or
 quasi-dynamic regimes that are governed largely by the static coefficient of friction.
 
+What is Coulomb friction an approximation of? If we zoom in far enough, even the smoothest surfaces are full of tiny peaks, and the two objects only touch where the peaks meet. Friction comes from the adhesion (which is electromagnetic in nature) and the interlocking of these peaks. None of this is in the model. All of it is summarized by a
+single number $\mu$, and it is remarkable that this works as well as it does.
+
+It is useful to contrast this with viscous friction, which is the damping term $b \dot{x}$ in the mass-spring-damper system $m \ddot{x} + b \dot{x} + k x = u$. Fig. 8b shows the two side by side. Viscous friction grows with velocity and is zero when nothing moves, so it can slow down an object but it can never hold one in place. Coulomb friction doesn't care about
+how fast the object is sliding. It depends on the normal force instead, and it can take on any value between $-\mu f_n$ and $\mu f_n$ when the object is at rest. Without the vertical part of this curve we could not grasp anything!
+
 <figure>
 <p align="center">
   <img src="figures/chapter-1-point.png" style="width: 25vw; min-width: 130px;"/>
@@ -383,12 +419,34 @@ is the sum of the normal and tangential forces applied to the bodies. The fricti
 - The cone axis is perpendicular to the surface of contact (parallel to the surface's normal),
 - The cone sides make an angle of $\theta = \tan^{-1} \mu$ with the axis.
 
+The second property comes from looking at a force on the side of the cone. Its tangential component is $f_t = \mu f_n$, so the angle that it makes with the normal is $\tan \theta = f_t / f_n = \mu$.
+
 Let's assume the point mass is stationary, if we apply an external force that lies within the friction cone
 then it is cancelled by the reaction force. A more precise mathematical statement regarding "lies within
 the friction cone" is to say that if we can find a positive combination of vectors that span the cone such
 that the sum of the external force and the positive span is a zero vector, then the external force lies within
 the friction cone. This statement means that friction due to the interaction can resist any force within the
 friction cone -- which means that the object does not accelerate, implying that it is in sticking contact.
+
+This gives us a simple way to measure friction at home. Place an object on a board and slowly tilt the board (Fig. 8a). If the board is at an angle $\theta$, then gravity has a component $mg \cos \theta$ into the board and a component $mg \sin \theta$ along it. For the object to stay in place, contact must
+provide:
+
+$$
+f_n = m g \cos \theta, \quad \quad f_t = m g \sin \theta \quad \quad \rightarrow \quad \quad \frac{f_t}{f_n} = \tan \theta \leq \mu
+$$
+
+As we tilt the board, the friction cone tilts with it, but the reaction force has to stay vertical to cancel gravity. **The object starts to slide when the vertical direction leaves the friction cone, and this happens exactly when the angle of the board is equal to the angle of the cone.** Measure this angle, and its tangent is your
+coefficient of friction. Notice that the mass has disappeared. A heavier object is harder to hold in place but it also presses harder on the board.
+
+<figure>
+<p align="center">
+  <img src="figures/friction-incline.png" style="width: 60vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 8:</b> (a) An object on a tilted board, right before it starts to slide. The reaction force $\mathbf{f}_c$ has to be vertical to cancel gravity, and it is on the edge of the friction cone. (b) Coulomb friction depends on the direction of the velocity but not on
+  its magnitude. Viscous friction is proportional to the velocity.
+</figcaption>
+</figure>
 
 If we apply an external force that does not lie within the friction cone, then the reaction force can only
 partially resist it, and the remaining external force imparts an acceleration to the object. This implies that
@@ -398,28 +456,36 @@ relative tangential velocity. This is due to the principle of maximal dissipatio
 [Dynamic Frictional Interactions](dynamic-interactions.md). Our introduction to the friction cone is for a point mass/point contact model. We will extend these
 ideas to patch contacts in [Planar Pushing](pushing.md).
 
-Consider the extended body depicted in Fig. 8. The friction cone is depicted at the point
+Consider the extended body depicted in Fig. 9. The friction cone is depicted at the point
 of contact $C$. The friction cone is the set of all possible reaction forces that can be imparted to the object
 through frictional interaction. This means that we can use the contact Jacobian to project the friction cone
 into the wrench space of the object -- referred to as the wrench space friction cone (or the wrench cone for short).
 We may sum up the effect of multiple contacts projected to the wrench space -- referred to as the composite
 wrench space friction cone (composite wrench cone for short).
 
+To build the composite wrench cone, we take one contact at a time. First, ignore every contact except for $C_1$ and project its friction cone using $$\mathrm{J}_{c,1}$$. Then, ignore every contact except for $C_2$ and do the same using $$\mathrm{J}_{c,2}$$. Finally, add up the two cones, i.e. collect every wrench that we can make by adding a wrench from the first cone to a wrench
+from the second. The wrench cone has a few properties to keep in mind:
+
+- **It is still a cone.** The Jacobian is a linear map, and linear maps take cones to cones.
+- **It is not symmetric about the linear forces.** The two edges of the friction cone pass by the COM at different distances, so they lead to different torques.
+- **It is the set of all wrenches that contact can apply to the object.** If the wrench that we need is not in there, then no amount of clever control is going to produce it.
+- **A sliding contact is always on the boundary of its own cone.** The reverse isn't true, a contact can be on the boundary and only be about to slide.
+
 <figure>
 <p align="center">
   <img src="figures/chapter-1-friction-cone.png" />
 </p>
 <figcaption>
-  <b>Fig. 8:</b> Friction cone for the extended body and its projection into the object wrench space -- resulting in the composite friction wrench cone.
+  <b>Fig. 9:</b> Friction cone for the extended body and its projection into the object wrench space -- resulting in the composite friction wrench cone.
 </figcaption>
 </figure>
 
 ## Robot/Finger Jacobians
 
 The Jacobian we described in the previous subsection can be extended to handle multi-link fingers.
-Consider the hand depicted in Fig. 9. This hand has two fingers each with two links
+Consider the hand depicted in Fig. 10. This hand has two fingers each with two links
 that are actuated. We assume that these fingers make contact at points $C_1$ and $C_2$. In this subsection,
-our objective is to find the applied contact force given the torques supplied to the joints of the fingers.
+our objective is to relate the torques supplied to the joints of the fingers to the forces applied at the contacts. The former is what we control, and the latter is what the object feels.
 Recalling from the previous subsection discussion on the Jacobians, we'll use the duality between configuration
 space velocity and contact points velocity to derive this Jacobian.
 
@@ -428,7 +494,7 @@ space velocity and contact points velocity to derive this Jacobian.
   <img src="figures/chapter-1-finger-jacobian.png" style="width: 50vw; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 9:</b> Fingers of a robot with contact points $C_1$ and $C_2$.
+  <b>Fig. 10:</b> Fingers of a robot with contact points $C_1$ and $C_2$.
 </figcaption>
 </figure>
 
@@ -451,6 +517,8 @@ l_1c_1+l_2c_{12} & l_2c_{12} & 0 & 0 \\
 0 & 0 & l_3c_3+l_4c_{34} & l_4c_{34}
 \end{bmatrix} \dot{\boldsymbol{\theta}} = \mathrm{J}_f \dot{\boldsymbol{\theta}}
 $$
+
+You'll notice that $\mathrm{J}_f$ is made up of one block for each finger and that the rest is zero. This makes sense: moving the joints of one finger does not move the tip of the other.
 
 Before applying the duality between force-wrench and velocities, we take a moment to justify it.
 First, we note that the total amount of power/energy in our system must be conserved. The total amount
@@ -488,3 +556,7 @@ $$
 This summarizes the application of the duality and derives a relationship between the joint torques and the amount of force produced at the contact points.
 Note that $\mathrm{J}_f$ maps joint velocities to contact point velocities, so it is its transpose that maps contact forces to joint torques --
 just as we saw with $\mathrm{J}$ in the previous subsection.
+
+Be careful with the direction of this equation. It is tempting to write $$\mathbf{f}_c = \mathrm{J}_f \boldsymbol{\tau}$$, but this is not correct. If we'd like to know which forces our torques produce, we need to invert the relationship: $$\mathbf{f}_c = \mathrm{J}_f^{-T} \boldsymbol{\tau}$$. This only works when $$\mathrm{J}_f$$ is square and invertible. What if it isn't? Stretch out your arm
+completely and lock your elbow. In this configuration, you cannot move your hand further away from your shoulder, no matter how fast you rotate your joints. This is called a _singularity_. The force has a singularity to match: you can hold up a very large load along the direction of your arm with almost no
+torque at your elbow. We'll come back to this when we discuss which [grasps](grasp-analysis.md) the fingers can really produce.

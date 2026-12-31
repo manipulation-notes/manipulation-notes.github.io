@@ -17,6 +17,11 @@ have changed enough to matter, for example after a new chapter or at the end of 
 The script needs Google Chrome and Ghostscript, see the top of [script/make-pdf.py](script/make-pdf.py). New chapters are
 included as soon as they are linked in the table of contents on the home page.
 
+## License
+
+The notes are licensed under [CC BY 4.0](LICENSE): anyone can share and adapt them as long as they give credit. The photos of
+robots, and the few figures that come from other works, are not covered by the license. New figures should be our own.
+
 ## Once a year
 
 Change the `year` under `citation` in `_config.yml`, and the copyright years in `index.md`. The "How to cite" page, the Google Scholar

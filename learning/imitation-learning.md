@@ -35,10 +35,9 @@ There are three common approaches:
 
 - **Behavior cloning** treats the problem as supervised learning, where the states are the inputs and the actions are the labels.
 - **Interactive imitation learning** allows us to go back to the expert and ask for more labels.
-- **Inverse reinforcement learning** tries to recover the reward function that the expert was maximizing, and then optimizes it. The appeal is that a reward may generalize better than actions. The challenge is that many rewards explain the same demonstrations, and that we typically need to
-  solve a reinforcement learning problem along the way. We refer the interested reader to [Ziebart et al. (2008)](../references.md#ziebart2008) and [Ho and Ermon (2016)](../references.md#ho2016).
+- **Inverse reinforcement learning** tries to recover the reward function that the expert was maximizing, and then optimizes it. 
 
-We'll focus on the first two, since these are what is behind most of the recent progress in manipulation.
+We'll focus on the first two, since these are what is behind most of the recent progress in manipulation, and briefly discuss the [third](#learning-what-the-expert-wants).
 
 ## Behavior Cloning
 
@@ -62,10 +61,33 @@ $$
 \underbrace{\mathbf{s} \sim P(\mathbf{s} | \pi^*)}_{\text{training}} \quad \equiv \quad \underbrace{\mathbf{s} \sim P(\mathbf{s} | \pi_\theta)}_{\text{runtime}}
 $$
 
-where $\pi^*$ is the expert. The answer is no, because the policy chooses which states it visits next. A small mistake takes the robot to a state that is slightly different from the ones in the dataset. Here the policy is a little less accurate, so it makes a slightly larger mistake, and so on.
+where $\pi^*$ is the expert. The answer is no, because the policy chooses which states it visits next. Let's go through this one step at a time. To keep things simple, suppose that an action is a small motion that gets added to the state, $$\mathbf{s}_{t+1} = \mathbf{s}_t + \mathbf{a}_t$$. Both the expert and the policy start at $$\mathbf{s}_0$$, and after the first step they are at:
+
+$$
+\mathbf{s}_1 = \mathbf{s}_0 + \pi^*(\mathbf{s}_0), \quad \quad \hat{\mathbf{s}}_1 = \mathbf{s}_0 + \pi_\theta(\mathbf{s}_0)
+$$
+
+The state $$\mathbf{s}_0$$ is in the dataset, so the policy knows what to do and the two are very close. They aren't identical, since no network is perfect. In the second step, the policy has to choose an action from where it is and not from where it should be:
+
+$$
+\hat{\mathbf{s}}_2 = \hat{\mathbf{s}}_1 + \pi_\theta(\hat{\mathbf{s}}_1)
+$$
+
+Has it ever seen $$\hat{\mathbf{s}}_1$$ before? No! The expert was never there. So this action is a little worse than the first one, which takes us to a state that is even less familiar, and so on (Fig. 1).
+
+<figure>
+<p align="center">
+  <img src="figures/compounding-steps.png" style="width: 45vw; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 1:</b> The first mistake is small. After that, the policy is making decisions in places that the expert has never shown it.
+</figcaption>
+</figure>
+
+There are two different sources of error here. The first is the _prediction error_, and we can make it smaller with more data and a better network. The second is the _distribution shift_, which is the growing distance to the states that we've trained on. More of the same data doesn't help with the second one.
 If the policy makes a mistake with probability $\delta$ at each step along the expert's trajectories, [Ross and Bagnell (2010)](../references.md#ross2010) show that the total cost can grow with $T^2 \delta$. In regular supervised learning, it would only grow with $T \delta$.
 
-Let's see how this plays out in a manipulation problem. In Fig. 1, a robot pushes a square object along a straight line using one finger. Using the model from [Planar Pushing](../mechanics/pushing.md), we can show that this is unstable: if the finger is a little off-center then the object rotates, which moves the finger even further off-center. The robot needs to keep correcting. The expert is a simple feedback controller, and we train a small neural network
+Let's see how this plays out in a manipulation problem. In Fig. 2, a robot pushes a square object along a straight line using one finger. Using the model from [Planar Pushing](../mechanics/pushing.md), we can show that this is unstable: if the finger is a little off-center then the object rotates, which moves the finger even further off-center. The robot needs to keep correcting. The expert is a simple feedback controller, and we train a small neural network
 with BC on 10 demonstrations.
 
 <figure>
@@ -73,7 +95,7 @@ with BC on 10 demonstrations.
   <img src="figures/compounding-error.png" style="width: 55vw; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 1:</b> How often a policy manages to keep pushing an object with one finger while it is being disturbed. All of the policies are given the same number of demonstrations. The shaded region covers the middle half of 12 training runs.
+  <b>Fig. 2:</b> How often a policy manages to keep pushing an object with one finger while it is being disturbed. All of the policies are given the same number of demonstrations. The shaded region covers the middle half of 12 training runs.
 </figcaption>
 </figure>
 
@@ -93,10 +115,29 @@ What if we could ask the expert what to do in the states that the _policy_ visit
 4. Add these states and actions to $\mathcal{D}$, train $$\pi_{i+1}$$ on all of the data, and return to step 2.
 
 In the first few iterations the policy is not very good, so we can also let the expert take over some of the time. In the original algorithm, the robot uses the expert's action with probability $$\beta_i$$ and we reduce $$\beta_i$$ as the policy improves.
-BC is the special case where we never go back to the expert. In our example in Fig. 1, DAgger starts with half of the near-perfect demonstrations and collects the other half this way, and it also never loses the object.
+BC is the special case where we never go back to the expert. In our example in Fig. 2, DAgger starts with half of the near-perfect demonstrations and collects the other half this way, and it also never loses the object.
+
+There are two design choices here that are worth thinking about:
+
+- **What do we show the expert?** We could pick any state and ask "what would you do here?". But, we almost always show the expert complete runs of the policy. The states along a run show up as often as the policy actually visits them, and this is precisely the distribution that was missing from our data. It is also easier for a person to judge what is going on when they see what happened before.
+- **What do we do with the new labels?** DAgger adds them to everything collected so far and trains again, which is called _data aggregation_. Nothing is forgotten, and training gets slower with every iteration. The alternative is _policy aggregation_: train a new policy only on the latest labels, and then mix it with the previous one, for example by using the new one some of the time and the old one for the rest. This is cheaper, but it is easier to forget what we've learned earlier. Most people
+choose to aggregate the data.
 
 The difficulty is in step 3. A person looking at an image cannot easily tell us how many millimeters to move or how hard to push. In manipulation, we often do something slightly different: a person watches the robot and takes over when it is about to fail. We record their correction and add it to the dataset. Keep DAgger in mind for the
 [next section](reinforcement-learning.md#privileged-teachers-and-distillation), where the expert will be another policy and we can ask it as many questions as we like for free.
+
+### Learning What the Expert Wants
+
+So far we've been copying what the expert does. Inverse reinforcement learning (IRL) asks _why_ they are doing it. We assume that the expert is maximizing some reward, and we try to find it. A simple version writes the reward as a weighted sum of features:
+
+$$
+r(\mathbf{s}_t) = \mathbf{w}^T \boldsymbol{\phi}(\mathbf{s}_t) = \sum_i w_i \, \phi_i(\mathbf{s}_t)
+$$
+
+For example, when placing a glass on a table, the features could be the distance to the table, the speed of the glass, and how far it is tilted. We then look for weights $\mathbf{w}$ that make the demonstrations look better than anything else that the robot could have done.
+
+The appeal is that a reward may generalize better than actions. If the table is moved, then the actions of the expert are useless but the reward "gently, upright, and on the table" is still correct. There are a few challenges, however. Where do the features come from, and how do we know that we haven't missed an important one? We can use a neural network in place of the weighted sum, and then we need more data. In addition, many rewards explain the same demonstrations. For example, a reward of zero everywhere explains everything!
+Finally, to check if a reward is any good we have to find out what a robot would do with it, so there is typically a reinforcement learning problem hiding inside. We refer the interested reader to [Ziebart et al. (2008)](../references.md#ziebart2008) and [Ho and Ermon (2016)](../references.md#ho2016).
 
 ## What is Different About Manipulation?
 
@@ -123,16 +164,48 @@ The choice of representation for the policy, meaning what goes in and what comes
 James J. Gibson hypothesized that we perceive the world as a collection of _affordances_. We understand objects in terms of what they allow us to do with them: a chair affords sitting and a handle affords grasping ([Gibson, 1979](../references.md#gibson1979)). Affordances are a function of both the observer and the environment, the same chair
 doesn't afford sitting to an ant.
 
+They also depend on what we intend to do. A bottle that is standing upright affords drinking. The same bottle, held by its neck, affords whacking someone over the head. The object hasn't changed, only our plans have.
+
 The appeal for robotics is that the same affordance can be offered by a wide variety of objects. If you can find the right visual features that unify these objects, then you get generalization for free. A simple and very common version of this is to treat affordances as an image segmentation problem. Given an
-image, we predict a second image where the value of each pixel tells us how good of an idea it is to grasp there. We can train this model using labels from an expert, and often start from a pre-trained vision model so that we need fewer labels. The robot then moves to the best pixel using a planner.
+image, we predict a second image where the value of each pixel tells us how good of an idea it is to grasp there. The robot then moves to the best pixel using a planner. If we have a depth camera, then we [know where this pixel is in 3D](../perception/pose-estimation.md#from-images-to-points).
+
+**Start with your gripper.** Affordances are a function of the observer, and here the observer is your robot. Fig. 3 shows where different grippers can pick up a mug. Before you collect any data, ask yourself: How many fingers do we have? How wide do they open? Are they rigid or soft? Does the hand fit into the places that it needs to reach? Labels that were made for a suction cup are close to useless for a parallel-jaw gripper.
+
+<figure>
+<p align="center">
+  <img src="figures/mug-affordances.png" style="width: 100%; min-width: 130px;"/>
+</p>
+<figcaption>
+  <b>Fig. 3:</b> Good places for picking up a mug (orange) depend on the gripper. The more capable the hand, the more options it has, and the easier the perception problem becomes.
+</figcaption>
+</figure>
+
+**Then find the labels.** There are two ways of doing this:
+
+- **Ask an expert.** A person marks the good pixels in a set of images. This is what most commercial systems do. Labeling images is much easier for people than labeling point clouds, and we can convert one to the other using the camera model. To keep the number of labels small, we start from a [pre-trained segmentation model](../perception/vision.md#putting-it-to-use) and fine-tune it. A neat trick is to commandeer some of its categories. The model may know 1000 types of objects and you're very unlikely to come across an octopus or an iguana in your warehouse,
+so we take their outputs and re-train them to mean "good for grasping" and "good for suction".
+- **Let the robot find out.** It tries to grasp in many places and remembers what worked. We'll discuss this in [Reinforcement Learning](reinforcement-learning.md#one-step-reinforcement-learning-affordances). It is more common in research, and more difficult to do at scale.
+
+[Zeng et al. (2017)](../references.md#zeng2017) used this idea to pick up objects from a cluttered bin that the robot had never seen before. The network predicts affordances for four different ways of grasping (two with a suction cup and two with a gripper), and the robot uses whichever one looks the most promising. Only after the object is out of the clutter does it try to find out what it is.
 
 It is interesting to compare this to estimating the pose of an object and then planning a grasp:
 
 - Knowing the object and its [pose](../perception/pose-estimation.md) allows for _precise_ grasping. You know what you are grasping and where it is. The overhead that you pay is solving for the pose, particularly in clutter.
 - Affordances allow for _generic_ grasping. You don't really know what you are grasping and you typically don't care. You are solving an easier perception problem at the cost of losing information about the object.
 
-Keypoints are somewhere in the middle. [Manuelli et al. (2019)](../references.md#manuelli2019) represent an object using a few points that have meaning for the task, such as the top, the bottom, and the handle of a mug. The task is then written as costs and constraints on these points. This works across mugs of different shapes and sizes,
-where the "pose of a mug" is not even well-defined.
+Keypoints are somewhere in the middle. [Manuelli et al. (2019)](../references.md#manuelli2019) represent an object using a few points $$\mathbf{p}_i$$ that have meaning for the task, such as the top, the bottom, and the handle of a mug. The task is then written as costs and constraints on these points. For example, to hang a mug on a hook we look for the motion $(\mathrm{R}, \mathbf{t})$ of the mug that solves:
+
+$$
+\begin{aligned}
+    \min_{\mathrm{R}, \mathbf{t}} \quad & \sum_i \lVert \mathrm{R} \mathbf{p}_i + \mathbf{t} - \mathbf{p}_i^{goal} \rVert^2 & \text{Bring the points to their goals} \\
+    \text{s.t.} \quad & g(\mathrm{R}, \mathbf{t}; \mathbf{p}) = 0 & \text{e.g. the handle is centered on the hook} \\
+    & h(\mathrm{R}, \mathbf{t}; \mathbf{p}) \leq 0 & \text{e.g. no collisions}
+\end{aligned}
+$$
+
+This works across mugs of different shapes and sizes, where the "pose of a mug" is not even well-defined. Show the robot how to do it with one mug, find the same points on another mug, and the rest comes for free. The network that finds the points needs labels, although features from large pre-trained vision models such as DINOv2 ([Oquab et al., 2023](../references.md#oquab2023)) make it possible to match points between different objects with very few of them.
+
+Keypoints work well when the object is rigid, or close to it, and a few points tell us everything that matters. When you think about using them, ask yourself which points you would choose. For a mug, a shoe, or a box this is easy. How about play-dough? Water that is being poured? A sand castle? Hair that needs to be tied up? An onion that is being chopped? For these, it isn't clear what the points should be, or whether they still exist after the next cut.
 
 Both of these treat manipulation as a single decision: look, choose, and then execute. However, most practical manipulation skills are spatio-temporal, they require a sequence of decisions.
 
@@ -150,16 +223,18 @@ has been waiting and may get stuck forever. A chunk includes both the pause and 
 The cost is that the robot is not reacting to new observations while it executes the chunk. This is fine in free space, but contact can happen at any point. A common compromise is to predict a long chunk, execute the first part of it, and then predict again. This is the same idea as receding horizon control. ACT goes one step further by predicting a new chunk at every time-step and
 averaging all of the predictions for the current action.
 
+One way to picture an action chunk is as a small image, with one row for each joint of the robot and one column for each time-step. This is more than a metaphor. Many of the networks that generate images can generate action chunks as well, with only small changes. We'll use this next.
+
 ### Policies That Can Make Up Their Mind
 
-Let's return to the problem of having more than one good way to complete a task. In Fig. 2, the expert drives around an obstacle, half of the time from the left and half of the time from the right. If we train a policy with the squared error, it learns the average of the demonstrations. The average of left and right is straight into the obstacle!
+Let's return to the problem of having more than one good way to complete a task. In Fig. 4, the expert drives around an obstacle, half of the time from the left and half of the time from the right. If we train a policy with the squared error, it learns the average of the demonstrations. The average of left and right is straight into the obstacle!
 
 <figure>
 <p align="center">
   <img src="figures/multimodal.png" style="width: 100%; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 2:</b> <b>Left Panel:</b> Demonstrations of a robot avoiding an obstacle. <b>Middle Panel:</b> A policy trained using the squared error hits the obstacle in 96% of the trials. <b>Right Panel:</b> The same network trained with flow matching commits to one side, and hits the obstacle in about 2% of the trials.
+  <b>Fig. 4:</b> <b>Left Panel:</b> Demonstrations of a robot avoiding an obstacle. <b>Middle Panel:</b> A policy trained using the squared error hits the obstacle in 96% of the trials. <b>Right Panel:</b> The same network trained with flow matching commits to one side, and hits the obstacle in about 2% of the trials.
 </figcaption>
 </figure>
 
@@ -186,8 +261,21 @@ $$
 You'll notice that the loss is still a squared error, so why doesn't it average? At the beginning, when $\mathbf{a}^\eta$ is all noise, it does. However, as we take steps, $\mathbf{a}^\eta$ begins to look a little more like "left" or a little more like "right", and the network can use this to commit to one of them.
 **The random noise is what breaks the tie.**
 
-Diffusion Policy ([Chi et al., 2023](../references.md#chi2023)) follows the same recipe with a network that predicts the noise rather than the velocity, and executes the resulting chunks with receding horizon control. Flow matching itself is due to [Lipman et al. (2022)](../references.md#lipman2022). ACT uses another generative model, a conditional
-variational autoencoder, where a "style" variable $\mathbf{z}$ captures the differences between demonstrations. There are other ways of representing more than one solution, for example [Florence et al. (2021)](../references.md#florence2021) learn an energy function whose minima are good actions.
+Diffusion Policy ([Chi et al., 2023](../references.md#chi2023)) follows the same recipe with a network that predicts the noise rather than the velocity, and executes the resulting chunks with receding horizon control. Flow matching itself is due to [Lipman et al. (2022)](../references.md#lipman2022).
+
+ACT uses another generative model, a conditional variational autoencoder. Two people who perform the same task will do it slightly differently, and even the same person will never do it in the same way twice. During training, a second network called the encoder looks at the demonstrated chunk and summarizes how it was done in a small vector $\mathbf{z}$, the "style" variable. The policy is given $\mathbf{z}$ and has to reproduce the chunk. Since the style explains the differences, the policy no longer needs to average over them. We also encourage the values of $\mathbf{z}$ to
+look like samples from $\mathcal{N}(0, \mathrm{I})$. This way we know what to do at runtime, when there is no demonstration to encode: we throw away the encoder and set $\mathbf{z} = 0$, the most typical style.
+
+Here is a brief overview of the generative models that you'll come across. All of them learn to turn random noise into something that looks like the data:
+
+| Model | How it generates | Where you'll see it |
+|---|---|---|
+| Generative adversarial network ([Goodfellow et al., 2014](../references.md#goodfellow2014)) | One network generates in a single step, while a second one learns to tell its results from real data | Images. Fast, but tricky to train |
+| Variational autoencoder ([Kingma and Welling, 2013](../references.md#kingma2013)) | Compresses the data into a few numbers that look like a Gaussian, and learns to decode them | ACT |
+| Diffusion ([Ho et al., 2020](../references.md#ho2020)) | Starts from noise and removes a little bit of it at a time | Diffusion Policy |
+| Flow matching ([Lipman et al., 2022](../references.md#lipman2022)) | Starts from noise and follows a velocity field to the data | $\pi_0$, which we discuss below |
+
+There are other ways of representing more than one solution, for example [Florence et al. (2021)](../references.md#florence2021) learn an energy function whose minima are good actions.
 
 ## Vision-Language-Action Models
 
@@ -205,14 +293,14 @@ $$
 where $$\mathbf{q}_t$$ is the state of the robot, e.g. its joint angles, which not every model uses. What makes it a VLA is where $\theta$ comes from. We start with a vision-language model that was trained on images and text from the internet, and fine-tune it on robot demonstrations. The idea is that if the model already knows what a carrot is,
 then we don't need to teach it using a robot. Once we look past the size of these models, training is still behavior cloning. **Everything we've said about behavior cloning so far also applies to VLAs.**
 
-The main design choice is how to get actions out of a model that was built to produce text. Fig. 3 shows the two common answers.
+The main design choice is how to get actions out of a model that was built to produce text. Fig. 5 shows the two common answers.
 
 <figure>
 <p align="center">
   <img src="figures/vla.png" style="width: 100%; min-width: 130px;"/>
 </p>
 <figcaption>
-  <b>Fig. 3:</b> Two ways of turning a vision-language model into a policy: writing actions as if they were words (top), and adding a second network that generates continuous actions (bottom).
+  <b>Fig. 5:</b> Two ways of turning a vision-language model into a policy: writing actions as if they were words (top), and adding a second network that generates continuous actions (bottom).
 </figcaption>
 </figure>
 

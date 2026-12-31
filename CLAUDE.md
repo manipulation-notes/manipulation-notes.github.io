@@ -11,9 +11,10 @@ update the PDF is in the README, follow it:
 - There is one PDF, `manipulation-notes.pdf`, and it is always replaced in place. Never add a second or dated copy, and don't rename
   or move it: the home page, the citation tags, and Google Scholar all point to this address. Only make it with `script/make-pdf.py`.
 - Keep the PDF under 5 MB, Google Scholar skips larger files. The script checks this.
-- Don't remake the PDF for every edit, each version stays in the git history (about 3 MB). Ask if it is time when a chapter is added or
+- Don't remake the PDF for every edit, each version stays in the git history (about 4 MB). Ask if it is time when a chapter is added or
   reworked.
 - Keep the language and tone of the existing chapters: informal, first person plural, short explanations with an intuition before the maths.
+- The notes are CC BY 4.0, so figures must be our own. Don't copy figures or photos from papers, books, or slides, draw them again.
 - Check equations and references before adding them. Don't add full solutions to homework problems.
 
 ## Adding a chapter
